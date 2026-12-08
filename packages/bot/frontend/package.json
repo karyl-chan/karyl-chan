@@ -16,7 +16,7 @@
     "@emoji-mart/data": "^1.2.1",
     "@iconify/vue": "^5.0.0",
     "@karyl-chan/plugin-wire": "workspace:*",
-    "@karyl-chan/ui": "workspace:*",
+    "@karyl-chan/ui": "0.5.0",
     "@popperjs/core": "^2.11.8",
     "@twemoji/parser": "^17.0.1",
     "@types/sortablejs": "^1.15.9",

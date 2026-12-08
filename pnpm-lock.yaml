@@ -169,8 +169,8 @@ importers:
         specifier: workspace:*
         version: link:../../plugin-wire
       '@karyl-chan/ui':
-        specifier: workspace:*
-        version: link:../../ui
+        specifier: 0.5.0
+        version: 0.5.0(@iconify/vue@5.0.1(vue@3.5.34(typescript@5.9.3)))(@popperjs/core@2.11.8)(nanoid@3.3.12)(pinia@3.0.4(typescript@5.9.3)(vue@3.5.34(typescript@5.9.3)))(vue-router@4.6.4(vue@3.5.34(typescript@5.9.3)))(vue@3.5.34(typescript@5.9.3))
       '@popperjs/core':
         specifier: ^2.11.8
         version: 2.11.8
@@ -254,8 +254,8 @@ importers:
         specifier: ^5.0.0
         version: 5.0.1(vue@3.5.34(typescript@5.9.3))
       '@karyl-chan/ui':
-        specifier: workspace:*
-        version: link:../ui
+        specifier: 0.5.0
+        version: 0.5.0(@iconify/vue@5.0.1(vue@3.5.34(typescript@5.9.3)))(@popperjs/core@2.11.8)(nanoid@3.3.12)(pinia@3.0.4(typescript@5.9.3)(vue@3.5.34(typescript@5.9.3)))(vue-router@4.6.4(vue@3.5.34(typescript@5.9.3)))(vue@3.5.34(typescript@5.9.3))
       '@popperjs/core':
         specifier: ^2.11.8
         version: 2.11.8
@@ -1150,6 +1150,20 @@ packages:
       ioredis:
         optional: true
       vue:
+        optional: true
+
+  '@karyl-chan/ui@0.5.0':
+    resolution: {integrity: sha512-nErDSVPUpEDoa+TgGXrpdQKvDAhhlfonvUoRUmsT5f8Bgz7ZgyFsrld2lUYX5BxAaOYg+1tykJ4MaU6846YsrQ==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      '@iconify/vue': '>=5'
+      '@popperjs/core': '>=2'
+      nanoid: '>=3'
+      pinia: '>=3'
+      vue: '>=3.5'
+      vue-router: '>=4'
+    peerDependenciesMeta:
+      vue-router:
         optional: true
 
   '@lukeed/ms@2.0.2':
@@ -4604,6 +4618,16 @@ snapshots:
     optionalDependencies:
       ioredis: 5.10.1
       vue: 3.5.34(typescript@5.9.3)
+
+  '@karyl-chan/ui@0.5.0(@iconify/vue@5.0.1(vue@3.5.34(typescript@5.9.3)))(@popperjs/core@2.11.8)(nanoid@3.3.12)(pinia@3.0.4(typescript@5.9.3)(vue@3.5.34(typescript@5.9.3)))(vue-router@4.6.4(vue@3.5.34(typescript@5.9.3)))(vue@3.5.34(typescript@5.9.3))':
+    dependencies:
+      '@iconify/vue': 5.0.1(vue@3.5.34(typescript@5.9.3))
+      '@popperjs/core': 2.11.8
+      nanoid: 3.3.12
+      pinia: 3.0.4(typescript@5.9.3)(vue@3.5.34(typescript@5.9.3))
+      vue: 3.5.34(typescript@5.9.3)
+    optionalDependencies:
+      vue-router: 4.6.4(vue@3.5.34(typescript@5.9.3))
 
   '@lukeed/ms@2.0.2': {}
 
