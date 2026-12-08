@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.6.0](https://github.com/karyl-chan/karyl-chan/compare/ui-v0.5.0...ui-v0.6.0) (2026-12-08)
+
+
+### Features
+
+* **ui:** rebuild @karyl-chan/ui on Master UI ([cda84ff](https://github.com/karyl-chan/karyl-chan/commit/cda84ff9987539d8e8466d4d25d29218f2a6b897))
+* **ui:** rebuild @karyl-chan/ui on Master UI ([7938a59](https://github.com/karyl-chan/karyl-chan/commit/7938a59c657e75af013e9db898065cd6b96bccf8))
+* **ui:** restore phone drawers and rebuild AppItemCard as a Master UI accordion ([0d9d3bb](https://github.com/karyl-chan/karyl-chan/commit/0d9d3bb3c492b6bdc2d3156dd1c5ba7c567ed166))
+* **ui:** restore phone drawers and rebuild AppItemCard as a Master UI accordion ([9ddb9db](https://github.com/karyl-chan/karyl-chan/commit/9ddb9db939f507a690f55915af3ea4c7ffd90c4f))
+
+
+### Bug Fixes
+
+* **ui:** keep the phone sheet on screen when it opens ([6184bd9](https://github.com/karyl-chan/karyl-chan/commit/6184bd974c55a6ab0aaa7c5d1e1aeca309b59c2f))
+
 ## [0.5.0](https://github.com/karyl-chan/karyl-chan/compare/ui-v0.4.0...ui-v0.5.0) (2026-10-25)
 
 
