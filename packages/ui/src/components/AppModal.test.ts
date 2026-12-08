@@ -3,6 +3,7 @@ import { h, nextTick } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { vi } from 'vitest';
 import { phone } from '../test-phone';
+import { take } from '../test-dom';
 import { drawer } from '@master/ui/behaviors/drawer.js';
 
 // The drawer behavior needs a real browser (scroll snapping, IntersectionObserver); count its attachments instead.
@@ -23,8 +24,9 @@ function track<T extends VueWrapper>(w: T): T {
     return w;
 }
 
-function dialogs(): HTMLDialogElement[] {
-    return Array.from(document.querySelectorAll<HTMLDialogElement>('dialog.dialog'));
+/** The dialog a test mounted (there is one), as a one-item tuple. */
+function dialogs(): [HTMLDialogElement] {
+    return take(document.querySelectorAll<HTMLDialogElement>('dialog.dialog'), 1);
 }
 
 function press(target: EventTarget, type: 'pointerdown' | 'click', x: number) {
@@ -192,7 +194,7 @@ describe('AppModal', () => {
         await nextTick();
         const [dialog] = dialogs();
         expect(attach).toHaveBeenCalledTimes(1);
-        const first = attach.mock.results[0].value as ReturnType<typeof vi.fn>;
+        const first = attach.mock.results[0]!.value as ReturnType<typeof vi.fn>;
 
         dialog.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'closed' }));
         expect(first).toHaveBeenCalledTimes(1);

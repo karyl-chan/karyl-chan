@@ -2,7 +2,7 @@
 import { computed, ref, watchEffect } from 'vue';
 import { menu as menuBehavior } from '@master/ui/behaviors/menu.js';
 import { useBreakpoint } from '../composables/use-breakpoint';
-import { useAnchoredPopover, useTriggerPress } from '../composables/use-anchored-popover';
+import { useAnchoredPopover, useTriggerAria, useTriggerPress } from '../composables/use-anchored-popover';
 import type { Placement } from '../lib/anchor';
 import AppModal from './AppModal.vue';
 
@@ -13,6 +13,8 @@ import AppModal from './AppModal.vue';
  *   gives it the keys of a menu: focus moves to the first item on open, the arrows, Home, End and typed
  *   letters move through the items, Tab and Escape close it.
  * - Phone-sized viewport: the items in a sheet that rises from the bottom.
+ *
+ * The slotted trigger gets `aria-haspopup="menu"` and `aria-expanded`.
  *
  * Items are Master UI markup in the default slot:
  *
@@ -59,6 +61,7 @@ const { onToggle } = useAnchoredPopover({
     placement: () => props.placement
 });
 const trigger = useTriggerPress(isOpen);
+useTriggerAria(triggerWrap, isOpen, 'menu');
 
 watchEffect((onCleanup) => {
     const element = menuEl.value;

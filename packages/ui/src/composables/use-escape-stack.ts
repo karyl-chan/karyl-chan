@@ -25,7 +25,7 @@ function ensureListener() {
             // 從頂端往下找第一個有 callback 的
             for (let i = entries.length - 1; i >= 0; i--) {
                 const entry = entries[i]
-                if (entry.callback) {
+                if (entry?.callback) {
                     e.stopPropagation()
                     e.preventDefault()
                     entry.callback()

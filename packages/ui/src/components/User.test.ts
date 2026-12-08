@@ -52,8 +52,11 @@ describe('UserItem', () => {
         const row = w.find('.list-row');
         expect(row.element.tagName).toBe('BUTTON');
         expect(row.attributes('aria-current')).toBe('true');
-        await row.trigger('click');
+        await row.trigger('click', { ctrlKey: true });
         expect(w.emitted('click')).toHaveLength(1);
+        const [event] = w.emitted<[MouseEvent]>('click')![0]!;
+        expect(event).toBeInstanceOf(MouseEvent);
+        expect(event.ctrlKey).toBe(true);
 
         await w.setProps({ disabled: true });
         await row.trigger('click');

@@ -40,6 +40,26 @@ describe('AppSelectField', () => {
         expect(w.emitted('update:modelValue')?.[0]).toEqual([null]);
     });
 
+    it('ties a hint and an error to the select, outside its label', () => {
+        const w = render({ label: 'Channel', hint: 'Where posts go.', error: 'Pick a channel.' });
+        const select = w.find('select');
+        const label = w.find('label');
+        expect(label.text()).toBe('Channel');
+        expect(label.find('.field-hint').exists()).toBe(false);
+        const [hintId, errorId] = select.attributes('aria-describedby')!.split(' ');
+        expect(w.find(`#${hintId}`).text()).toBe('Where posts go.');
+        expect(w.find(`#${errorId}`).text()).toBe('Pick a channel.');
+        expect(select.attributes('aria-invalid')).toBe('true');
+        expect(select.attributes('aria-label')).toBeUndefined();
+    });
+
+    it('hideLabel names the select without showing a label', () => {
+        const w = render({ label: 'Channel', hideLabel: true });
+        expect(w.find('label').exists()).toBe(false);
+        expect(w.find('select').attributes('aria-label')).toBe('Channel');
+        expect(w.find('select').attributes('aria-describedby')).toBeUndefined();
+    });
+
     it('filter on a desktop is a combobox over a listbox', () => {
         const w = render({ filter: true, ariaLabel: 'Channel' });
         expect(w.find('.combobox [role="combobox"]').exists()).toBe(true);
@@ -66,10 +86,10 @@ describe('AppSelectField', () => {
         expect(options.find((o) => o.getAttribute('aria-checked') === 'true')?.textContent).toBe('general');
 
         // A disabled option is not picked.
-        options[2].click();
+        options[2]!.click();
         expect(w.emitted('update:modelValue')).toBeUndefined();
 
-        options[3].click();
+        options[3]!.click();
         await nextTick();
         expect(w.emitted('update:modelValue')?.[0]).toEqual([3]);
         await flushPromises();
@@ -92,7 +112,7 @@ describe('AppSelectField', () => {
         const list = dialog.querySelector<HTMLElement>('[role="listbox"]')!;
         expect(list.getAttribute('tabindex')).toBe('0');
 
-        (list.querySelectorAll<HTMLElement>('[role="option"]')[1]).click();
+        list.querySelectorAll<HTMLElement>('[role="option"]')[1]!.click();
         await flushPromises();
         expect(w.emitted('update:modelValue')?.[0]).toEqual([1]);
         expect(trigger.attributes('aria-expanded')).toBe('false');

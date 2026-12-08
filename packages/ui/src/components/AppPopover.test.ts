@@ -55,6 +55,36 @@ describe('AppPopover', () => {
         expect(el.style.getPropertyValue('position-anchor')).toBe(anchorName);
     });
 
+    it('marks the trigger with aria-haspopup and the open state in aria-expanded', async () => {
+        const w = mountTracked(AppPopover, {
+            attachTo: document.body,
+            slots: {
+                trigger: () => h('button', { class: 'trig' }, 'Open'),
+                default: () => h('p', 'aria body')
+            }
+        });
+        await nextTick();
+        const trig = w.find('.trig');
+        expect(trig.attributes('aria-haspopup')).toBe('dialog');
+        expect(trig.attributes('aria-expanded')).toBe('false');
+
+        await trig.trigger('click');
+        await nextTick();
+        expect(trig.attributes('aria-expanded')).toBe('true');
+    });
+
+    it('keeps an aria-haspopup the trigger brings', async () => {
+        const w = mountTracked(AppPopover, {
+            attachTo: document.body,
+            slots: {
+                trigger: () => h('button', { class: 'trig', 'aria-haspopup': 'listbox' }, 'Open'),
+                default: () => h('p', 'own popup')
+            }
+        });
+        await nextTick();
+        expect(w.find('.trig').attributes('aria-haspopup')).toBe('listbox');
+    });
+
     it('honours a bound v-model:open (controlled)', async () => {
         const Host = defineComponent({
             setup() {

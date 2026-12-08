@@ -6,6 +6,7 @@ import AppTabs from './AppTabs.vue';
 import AppTabsRouted from './AppTabsRouted.vue';
 import { nextTabKey, rovingTabKey } from './tab-keyboard';
 import type { TabDef } from './tab-types';
+import { take } from '../test-dom';
 
 const TABS: TabDef[] = [
     { key: 'a', label: 'Alpha' },
@@ -63,7 +64,7 @@ describe('AppTabs', () => {
         wrappers.push(w);
         return w;
     }
-    const tabEls = () => Array.from(document.querySelectorAll<HTMLElement>('.karyl-tabs-primary [role="tab"]'));
+    const tabEls = () => take(document.querySelectorAll<HTMLElement>('.karyl-tabs-primary [role="tab"]'), 4);
 
     it('uses a roving tabindex and wires tabs to the tabpanel', async () => {
         mountTabs();
@@ -141,7 +142,7 @@ describe('AppTabsRouted', () => {
         wrappers.push(w);
         await flushPromises();
 
-        const tabs = Array.from(document.querySelectorAll<HTMLElement>('.karyl-tabs-primary [role="tab"]'));
+        const tabs = take(document.querySelectorAll<HTMLElement>('.karyl-tabs-primary [role="tab"]'), 4);
         expect(tabs.map((t) => t.getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1']);
         const panel = document.querySelector<HTMLElement>('[role="tabpanel"]')!;
         expect(tabs[0].getAttribute('aria-controls')).toBe(panel.id);

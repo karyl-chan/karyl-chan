@@ -141,7 +141,8 @@ async function askDelete() {
                 <AppTextField v-model="name" label="Name" placeholder="Karyl" hint="Shown to other members." />
                 <AppTextField model-value="bad" label="With error" error="That name is taken." />
                 <AppTextArea v-model="notes" label="Notes" placeholder="Grows with its content" :rows="2" :max-rows="6" />
-                <AppSelectField v-model="fruit" :options="fruits" label="Native select" />
+                <AppSelectField v-model="fruit" :options="fruits" label="Native select" hint="Shown on your profile." />
+                <AppSelectField v-model="fruit" :options="fruits" label="Select with error" error="Pick another fruit." />
                 <AppSelectField v-model="channel" :options="channels" label="Filterable" placeholder="Pick a channel" filter />
             </div>
         </section>

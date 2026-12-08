@@ -24,8 +24,10 @@ import AppModal from './AppModal.vue';
  * What this adds over the bare controls: values of any type (strings, numbers, null) — the controls carry
  * an option's index and this component maps it back — and grouping from a `group` field on each option.
  *
- * With `label` the control is wrapped in a Master UI `field` that names it; otherwise name it with
- * `ariaLabel` (or a `<label for>` of your own via the forwarded `id`).
+ * With `label` the control is wrapped in a Master UI `field` that names it (`hideLabel` keeps the name without
+ * showing it); otherwise name it with `ariaLabel` (or a `<label for>` of your own via the forwarded `id`).
+ * `hint` and `error` stand under the control, outside the label, tied to it with `aria-describedby`; an error
+ * also makes it `aria-invalid`, and Master UI swaps the hint for it.
  */
 export interface SelectOption<V> {
     value: V;
@@ -44,8 +46,14 @@ const props = withDefaults(defineProps<{
     disabled?: boolean;
     /** Visible label: wraps the control in a Master UI `field`. */
     label?: string;
-    /** Accessible name when there is no visible label. */
+    /** Name the control with `label` without showing it. */
+    hideLabel?: boolean;
+    /** Accessible name when there is no label. */
     ariaLabel?: string;
+    /** A quiet line under the control. */
+    hint?: string;
+    /** An error under the control, in place of the hint. */
+    error?: string;
     /** Use a filtering combobox instead of the native select. */
     filter?: boolean;
     /** Accessible name of the combobox's toggle button. */
@@ -61,7 +69,10 @@ const props = withDefaults(defineProps<{
     placeholder: '',
     disabled: false,
     label: '',
+    hideLabel: false,
     ariaLabel: undefined,
+    hint: '',
+    error: '',
     filter: false,
     toggleLabel: 'Show options',
     noMatchesLabel: 'No matches',
@@ -77,6 +88,20 @@ const emit = defineEmits<{
 const generated = useId();
 const controlId = computed(() => props.id ?? generated);
 const listId = `${generated}-list`;
+const hintId = `${generated}-hint`;
+const errorId = `${generated}-error`;
+
+/** A `field` around the control when there is a label, a hint or an error to hold. */
+const asField = computed(() => !!(props.label || props.hint || props.error));
+const showLabel = computed(() => !!props.label && !props.hideLabel);
+/** `aria-label` of the control: the hidden label, or `ariaLabel` when there is no label at all. */
+const controlName = computed(() => (props.label ? (props.hideLabel ? props.label : undefined) : props.ariaLabel));
+/** Bound on the control as one bag: its name, what describes it, and whether it is in error. */
+const described = computed(() => ({
+    'aria-label': controlName.value,
+    'aria-describedby': [props.hint && hintId, props.error && errorId].filter(Boolean).join(' ') || undefined,
+    'aria-invalid': props.error ? 'true' as const : undefined
+}));
 
 const selectedIndex = computed(() => props.options.findIndex((option) => option.value === props.modelValue));
 
@@ -202,7 +227,7 @@ function onSearchKey(event: KeyboardEvent) {
         event.preventDefault();
         if (!list.length) return;
         const step = event.key === 'ArrowDown' ? 1 : -1;
-        activeIndex.value = list[at < 0 ? 0 : Math.min(list.length - 1, Math.max(0, at + step))];
+        activeIndex.value = list[at < 0 ? 0 : Math.min(list.length - 1, Math.max(0, at + step))] ?? -1;
     } else if (event.key === 'Enter' && at >= 0) {
         event.preventDefault();
         onSheetPick(activeIndex.value);
@@ -221,8 +246,8 @@ function onSheetPick(index: number) {
 </script>
 
 <template>
-    <div :class="label ? 'field' : 'karyl-select-bare'">
-        <label v-if="label" :for="controlId">{{ label }}</label>
+    <div :class="asField ? 'field' : 'karyl-select-bare'">
+        <label v-if="showLabel" :for="controlId">{{ label }}</label>
 
         <button
             v-if="sheet"
@@ -231,9 +256,8 @@ function onSheetPick(index: number) {
             :class="['select', 'karyl-select-trigger', { 'karyl-select-empty': selectedIndex < 0 }]"
             aria-haspopup="dialog"
             :aria-expanded="sheetOpen ? 'true' : 'false'"
-            :aria-label="label ? undefined : ariaLabel"
             :disabled="disabled"
-            v-bind="$attrs"
+            v-bind="{ ...described, ...$attrs }"
             @click="sheetOpen = true"
         >
             <span class="karyl-select-value">{{ selectedIndex >= 0 ? selectedLabel : placeholder }}</span>
@@ -246,8 +270,7 @@ function onSheetPick(index: number) {
             class="select"
             :value="selectedIndex >= 0 ? String(selectedIndex) : ''"
             :disabled="disabled"
-            :aria-label="label ? undefined : ariaLabel"
-            v-bind="$attrs"
+            v-bind="{ ...described, ...$attrs }"
             @change="onSelectChange"
         >
             <option v-if="selectedIndex < 0" class="select-option" value="" disabled>{{ placeholder }}</option>
@@ -283,7 +306,7 @@ function onSheetPick(index: number) {
                     :aria-controls="listId"
                     aria-autocomplete="list"
                     autocomplete="off"
-                    :aria-label="label ? undefined : ariaLabel"
+                    v-bind="described"
                     :placeholder="placeholder"
                     :disabled="disabled"
                     @change="onComboChange"
@@ -328,6 +351,9 @@ function onSheetPick(index: number) {
                 <div class="listbox-empty">{{ noMatchesLabel }}</div>
             </div>
         </div>
+
+        <p v-if="hint" :id="hintId" class="field-hint">{{ hint }}</p>
+        <p v-if="error" :id="errorId" class="field-error" role="alert">{{ error }}</p>
 
         <AppModal
             v-if="sheet"
