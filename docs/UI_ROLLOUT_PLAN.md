@@ -83,15 +83,15 @@ karyl 的藍紫色因此出現在品牌按鈕、焦點框、品牌文字；這�
 | 元件 | Master UI 基底 | 保留的 karyl 行為 |
 | --- | --- | --- |
 | `Stack` / `Cluster` / `Spacer` | Master CSS preset 的 `--spacing-*` | 由版面元件管理間距；`gap` 改吃 Master 的間距名稱（`3xs`…`5xl`） |
-| `AppModal` | `<dialog class="dialog">`；手機用 `dialog-sheet` | `visible` / `@close` 受控介面、`closeOnBackdrop`、`closeOnEscape`、`header` / `footer` slot、`size`（`sm` / `md` / `lg`） |
+| `AppModal` | `<dialog class="dialog">`；手機用 `dialog-sheet dialog-swipe` + `dialog-handle`，`drawer` 行為讓它能往下滑關閉 | `visible` / `@close` 受控介面、`closeOnBackdrop`、`closeOnEscape`、`header` / `footer` slot、`size`（`sm` / `md` / `lg`） |
 | `AppConfirmDialog`、`GlobalConfirmDialog`、`useConfirm` | `dialog dialog-sm` | Promise 式確認、`loading` / `error` / `progress`、載入中不可關閉 |
 | `AppPopover` | `<div popover class="popover">` + anchor positioning | `v-model:open`、外部 `referenceEl`（元素或虛擬點）、`placement`、`sameWidth`、`closeOnContentClick`；手機改 `dialog-sheet` |
 | `AppMenu` | `<div popover class="menu">` + `menu` 行為 | trigger slot、鍵盤操作（行為提供）、點選後關閉；手機改 `dialog-sheet` |
-| `AppSelectField` | 原生 `<select class="select">`；`filter` 時用 `combobox` + `listbox` 行為；手機上 `filter` 改成按鈕開 `dialog-sheet`，內部是 command palette 的搜尋列 + `listbox`（`command` 行為） | 泛型值（數字、null）、分組、`filter`、手機 drawer（`drawerTitle`、`filterPlaceholder`） |
+| `AppSelectField` | 原生 `<select class="select">`；`filter` 時用 `combobox` + `listbox` 行為；手機上一律改成 `select` 樣式的按鈕（自帶下箭頭）開 `dialog-sheet`：`filter` 時內部是 command palette 的搜尋列 + `listbox`（`command` 行為），否則是 `listbox`（`listbox` 行為） | 泛型值（數字、null）、分組、`filter`、手機 drawer（`drawerTitle`、`filterPlaceholder`） |
 | `AppTextField` / `AppTextArea` | `field` + `input` | `v-model` 修飾子、label / hint / error 的 ID 連結（hint、error 不再包在 `<label>` 內） |
-| `AppTabs` / `AppTabsRouted` | `tabs`（primary）、`segmented`（pill）、直向 `tabs`（sidebar 子分頁）；手機改原生 `select` | 兩層分頁、鍵盤操作、`AppTabsRouted` 的 URL 同步 |
+| `AppTabs` / `AppTabsRouted` | `tabs`（primary）、`segmented`（pill）、直向 `tabs`（sidebar 子分頁）；手機改 `AppSelectField`，跟著開底部 sheet | 兩層分頁、鍵盤操作、`AppTabsRouted` 的 URL 同步 |
 | `AppToast` + `useToastStore` | `toast-region` + `toast` + `toast` 行為 | store API、常駐通知只能按鈕關閉；新通知把 region 重新推到 top layer 頂端，蓋在 modal 之上，Esc 由行為轉交給下面的 modal |
-| `AppItemCard` | `card` | 左側色條、受控展開、`leading` / `title` / `trailing` slot |
+| `AppItemCard` | `card card-flat` 裡放一列 `accordion`（`<details>` + `accordion-trigger` + `accordion-chevron` + `accordion-content`），依 Master UI「accordion 沒有底，放進 card」的指引；`leading` / `trailing` 疊在同一列、但在 summary 之外，按它們不會展開 | 左側色條、受控展開、`leading` / `title` / `trailing` / `footer`（`card-footer`）slot、內容展開時才掛載 |
 | `UserAvatar` / `UserCard` / `UserItem` | `avatar` / `card` / `list-row` | Discord 動態頭像與橫幅的切換 |
 | `UnreadPill` | `badge badge-sm badge-pill badge-ink`，底色換成 danger | 99+ 上限 |
 | `Draggable` | 無樣式 | 拖曳與邊界吸附 |
@@ -126,6 +126,8 @@ Master UI 需要 `light-dark()`、`oklch()`、`@layer`、CSS 巢狀、`:has()`�
 - 直接改 ui 內部 class 的地方會失效：plugin-radio 的 `.app-btn--loading`、`.app-item-card__chevron`；
   bot 的 `:deep(.app-toggle)`、`:deep(.app-badge)`、`.mono :deep(input)`；aktest 的 `.closest(".app-popover-content")`。
 - `AppModal` 的 `width`、`padding` props 移除，改用 `size` 與 Master UI 的 dialog 版面。
+- 舊 drawer 的 `drawerPlacement`（top / left / right）不再提供，手機一律是底部 sheet；下游目前沒有用到。
+- `AppItemCard` 的 `#title` 在 `<summary>` 裡，只放文字；按鈕、開關要放 `#trailing`。
 - `icon` props（AppButton、AppBadge、AppMenuItem）隨元件移除；圖示改用 `@master/icons-vue`，加上 `class="icon"`。
 - `AppTextField` 的 `muted`、`fullWidth` props 移除；`class` / `style` 落在外層 `field`，其餘屬性落在 `input`。
 - `AppTabs` 新增 `variant`（`underline` 預設、`pill`）與 `label` / `subLabel`（tablist 的無障礙名稱）。

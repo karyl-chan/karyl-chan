@@ -4,6 +4,7 @@ import ChevronDownIcon from '@master/icons-vue/native/16/soft/chevron-down';
 import SearchIcon from '@master/icons-vue/native/16/soft/search';
 import { combobox } from '@master/ui/behaviors/combobox.js';
 import { command } from '@master/ui/behaviors/command.js';
+import { listbox } from '@master/ui/behaviors/listbox.js';
 import { useBreakpoint } from '../composables/use-breakpoint';
 import AppModal from './AppModal.vue';
 
@@ -14,9 +15,11 @@ import AppModal from './AppModal.vue';
  *   picker; where `appearance: base-select` is supported Master UI draws the list in its own material.
  *   Grouped options become `<optgroup>`s.
  * - `filter`: a Master UI `combobox` — a text field that filters a `listbox` as you type, driven by Master
- *   UI's combobox behavior. For long lists. On a phone-sized viewport it is a select-like button that opens a
- *   sheet (AppModal) holding the search field over the list — Master UI's command palette interior, driven
- *   by its `command` behavior — so the list has the screen instead of a dropdown under the keyboard.
+ *   UI's combobox behavior. For long lists.
+ * - Phone-sized viewport, either way: a select-like button that opens a sheet (AppModal) holding the options
+ *   as a `listbox` (Master UI's listbox behavior: arrows, Home / End, typing to jump). With `filter` a search
+ *   field stands over the list — Master UI's command palette interior, driven by its `command` behavior.
+ *   Picking an option closes the sheet.
  *
  * What this adds over the bare controls: values of any type (strings, numbers, null) — the controls carry
  * an option's index and this component maps it back — and grouping from a `group` field on each option.
@@ -134,20 +137,35 @@ function onComboChange() {
 
 // ── Phone sheet (filter on a phone) ──────────────────────────────────
 const { isMobile } = useBreakpoint();
-const sheet = computed(() => props.filter && isMobile.value);
+const sheet = computed(() => isMobile.value);
 const sheetOpen = ref(false);
 const sheetModal = ref<InstanceType<typeof AppModal> | null>(null);
 const sheetList = ref<HTMLElement | null>(null);
 const selectedLabel = computed(() => props.options[selectedIndex.value]?.label ?? '');
-const sheetTitle = computed(() => props.drawerTitle || props.label || props.placeholder || props.ariaLabel || '');
+const sheetTitle = computed(() => props.drawerTitle || props.label || props.ariaLabel || props.placeholder || '');
 
 // The command behavior filters the list as the reader types, moves the active option with the arrows, and
 // closes the dialog when an option is clicked (AppModal reports that as `close`). Its parts mount with the
 // open sheet, so it attaches each time the sheet opens.
+// Without a filter the listbox behavior gives the list its keys; a chosen option is picked and closes it.
 watchEffect((onCleanup) => {
     const dialog = sheetModal.value?.dialog as HTMLDialogElement | null | undefined;
-    if (!dialog || !sheetList.value) return;
-    onCleanup(command(dialog, { shortcut: false }));
+    const list = sheetList.value;
+    if (!dialog || !list) return;
+    if (props.filter) {
+        onCleanup(command(dialog, { shortcut: false }));
+        return;
+    }
+    const attached = listbox(list);
+    const onChange = () => {
+        const value = attached.value;
+        if (typeof value === 'string') onSheetPick(Number(value));
+    };
+    list.addEventListener('change', onChange);
+    onCleanup(() => {
+        list.removeEventListener('change', onChange);
+        attached();
+    });
 }, { flush: 'post' });
 
 watch(sheet, (on) => {
@@ -157,6 +175,7 @@ watch(sheet, (on) => {
 function onSheetPick(index: number) {
     if (props.options[index]?.disabled) return;
     pick(index);
+    sheetOpen.value = false;
 }
 </script>
 
@@ -164,8 +183,24 @@ function onSheetPick(index: number) {
     <div :class="label ? 'field' : 'karyl-select-bare'">
         <label v-if="label" :for="controlId">{{ label }}</label>
 
+        <button
+            v-if="sheet"
+            :id="controlId"
+            type="button"
+            :class="['select', 'karyl-select-trigger', { 'karyl-select-empty': selectedIndex < 0 }]"
+            aria-haspopup="dialog"
+            :aria-expanded="sheetOpen ? 'true' : 'false'"
+            :aria-label="label ? undefined : ariaLabel"
+            :disabled="disabled"
+            v-bind="$attrs"
+            @click="sheetOpen = true"
+        >
+            <span class="karyl-select-value">{{ selectedIndex >= 0 ? selectedLabel : placeholder }}</span>
+            <ChevronDownIcon class="icon karyl-select-chevron" aria-hidden="true" />
+        </button>
+
         <select
-            v-if="!filter"
+            v-else-if="!filter"
             :id="controlId"
             class="select"
             :value="selectedIndex >= 0 ? String(selectedIndex) : ''"
@@ -196,19 +231,6 @@ function onSheetPick(index: number) {
                 </template>
             </template>
         </select>
-
-        <button
-            v-else-if="sheet"
-            :id="controlId"
-            type="button"
-            :class="['select', 'karyl-select-trigger', { 'karyl-select-empty': selectedIndex < 0 }]"
-            aria-haspopup="dialog"
-            :aria-expanded="sheetOpen ? 'true' : 'false'"
-            :aria-label="label ? undefined : ariaLabel"
-            :disabled="disabled"
-            v-bind="$attrs"
-            @click="sheetOpen = true"
-        >{{ selectedIndex >= 0 ? selectedLabel : placeholder }}</button>
 
         <div v-else ref="comboRoot" class="combobox" v-bind="$attrs">
             <div class="input-group">
@@ -274,7 +296,7 @@ function onSheetPick(index: number) {
             class="karyl-select-sheet"
             @close="sheetOpen = false"
         >
-            <label class="command-search">
+            <label v-if="filter" class="command-search">
                 <SearchIcon class="icon" aria-hidden="true" />
                 <input
                     class="command-input"
@@ -289,7 +311,15 @@ function onSheetPick(index: number) {
                     autofocus
                 >
             </label>
-            <div :id="`${listId}-sheet`" ref="sheetList" class="listbox command-list" role="listbox" :aria-label="sheetTitle">
+            <div
+                :id="`${listId}-sheet`"
+                ref="sheetList"
+                class="listbox command-list"
+                role="listbox"
+                :aria-label="sheetTitle"
+                :tabindex="filter ? undefined : 0"
+                :autofocus="!filter"
+            >
                 <template v-for="(group, gi) in groups" :key="gi">
                     <div
                         v-if="group.label !== null"
@@ -304,6 +334,7 @@ function onSheetPick(index: number) {
                             :key="item.index"
                             class="listbox-option"
                             role="option"
+                            :data-value="String(item.index)"
                             :aria-checked="item.index === selectedIndex ? 'true' : 'false'"
                             :aria-disabled="item.option.disabled || undefined"
                             @click="onSheetPick(item.index)"
@@ -316,6 +347,7 @@ function onSheetPick(index: number) {
                             :key="item.index"
                             class="listbox-option"
                             role="option"
+                            :data-value="String(item.index)"
                             :aria-checked="item.index === selectedIndex ? 'true' : 'false'"
                             :aria-disabled="item.option.disabled || undefined"
                             @click="onSheetPick(item.index)"
@@ -334,15 +366,31 @@ function onSheetPick(index: number) {
     display: contents;
 }
 
-/* The phone trigger: a button drawn as Master UI's select, its text on one line. */
+/*
+ * The phone trigger: a button drawn as Master UI's select. Where the browser draws a select's chevron as
+ * ::picker-icon a button has none, so it carries its own, and the background one is turned off.
+ */
 .karyl-select-trigger {
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-xs);
     width: 100%;
-    overflow: hidden;
+    padding-inline-end: calc(var(--select-padding-x) - .125rem);
+    background-image: none;
     text-align: start;
+}
+.karyl-select-value {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
 }
-.karyl-select-empty {
+.karyl-select-chevron {
+    flex: none;
+    color: var(--color-text-muted);
+}
+.karyl-select-empty .karyl-select-value {
     color: var(--color-text-muted);
 }
 </style>

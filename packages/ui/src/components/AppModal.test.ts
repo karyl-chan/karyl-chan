@@ -1,6 +1,8 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { h, nextTick } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { vi } from 'vitest';
+import { phone } from '../test-phone';
 import AppModal from './AppModal.vue';
 
 // jsdom lacks the modal half of <dialog>; vitest.setup.ts stubs showModal / close.
@@ -9,6 +11,7 @@ const wrappers: VueWrapper[] = [];
 afterEach(() => {
     wrappers.splice(0).forEach((w) => w.unmount());
     document.body.innerHTML = '';
+    vi.restoreAllMocks();
 });
 
 function track<T extends VueWrapper>(w: T): T {
@@ -138,5 +141,24 @@ describe('AppModal', () => {
         expect(dialog.classList.contains('dialog-lg')).toBe(true);
         expect(dialog.querySelector('.dialog-body')).toBeNull();
         expect(dialog.querySelector('.dialog-footer')?.textContent).toBe('OK');
+    });
+
+    it('is a swipeable sheet with a grab handle on a phone', async () => {
+        phone();
+        const w = track(mount(AppModal, {
+            attachTo: document.body,
+            props: { visible: true, title: 'T' },
+            slots: { default: () => h('p', 'Body') }
+        }));
+        await nextTick();
+        const [dialog] = dialogs();
+        expect([...dialog.classList]).toEqual(['dialog', 'dialog-sheet', 'dialog-swipe']);
+        expect(dialog.getAttribute('closedby')).toBe('any');
+        const panel = dialog.querySelector('.dialog-panel')!;
+        expect(panel.firstElementChild?.classList.contains('dialog-handle')).toBe(true);
+        expect(panel.querySelector('.dialog-body')?.textContent).toBe('Body');
+
+        await w.setProps({ closeOnBackdrop: false });
+        expect(dialog.getAttribute('closedby')).toBe('closerequest');
     });
 });
