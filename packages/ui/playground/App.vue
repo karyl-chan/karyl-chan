@@ -11,7 +11,6 @@ import {
     AppTextField,
     AppToast,
     Cluster,
-    GlobalConfirmDialog,
     Stack,
     UnreadPill,
     UserAvatar,
@@ -25,6 +24,7 @@ import {
     type TabDef,
     type VirtualElement
 } from '../src/index';
+import KanbanDemo from './KanbanDemo.vue';
 
 const { colorScheme, setColorScheme } = useColorScheme();
 const toast = useToastStore();
@@ -114,12 +114,22 @@ async function askDelete() {
                 <button type="button" class="btn">Default</button>
                 <button type="button" class="btn btn-quiet">Quiet</button>
                 <button type="button" class="btn btn-danger">Danger</button>
-                <button type="button" class="btn btn-primary" aria-busy="true">Saving</button>
+                <button type="button" class="btn btn-primary" disabled>Disabled</button>
+                <button type="button" class="btn btn-primary" aria-busy="true">
+                    <span class="spinner spinner-inline" aria-hidden="true"></span>
+                    Saving
+                </button>
+                <button type="button" class="btn" aria-busy="true">
+                    <span class="spinner spinner-inline" aria-hidden="true"></span>
+                    Loading
+                </button>
                 <span class="badge">Badge</span>
                 <span class="badge badge-success">Success</span>
                 <span class="badge badge-warning">Warning</span>
                 <span class="badge badge-danger">Danger</span>
                 <label class="pg-inline"><input type="checkbox" class="switch" checked> Switch</label>
+                <label class="pg-inline"><input type="checkbox" class="checkbox" checked> Checkbox</label>
+                <label class="pg-inline"><input type="radio" class="radio" name="pg-radio" checked> Radio</label>
             </Cluster>
             <progress class="progress" value="40" max="100" aria-label="Progress"></progress>
             <p>Text with a <a class="link" href="#">link</a> and <kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">K</kbd>.</p>
@@ -131,7 +141,8 @@ async function askDelete() {
                 <AppTextField v-model="name" label="Name" placeholder="Karyl" hint="Shown to other members." />
                 <AppTextField model-value="bad" label="With error" error="That name is taken." />
                 <AppTextArea v-model="notes" label="Notes" placeholder="Grows with its content" :rows="2" :max-rows="6" />
-                <AppSelectField v-model="fruit" :options="fruits" label="Native select" />
+                <AppSelectField v-model="fruit" :options="fruits" label="Native select" hint="Shown on your profile." />
+                <AppSelectField v-model="fruit" :options="fruits" label="Select with error" error="Pick another fruit." />
                 <AppSelectField v-model="channel" :options="channels" label="Filterable" placeholder="Pick a channel" filter />
             </div>
         </section>
@@ -202,6 +213,12 @@ async function askDelete() {
         </section>
 
         <section class="pg-section">
+            <h2>Master UI behavior in Vue</h2>
+            <KanbanDemo />
+            <p><a class="link" href="./gallery.html">Every Master UI component →</a></p>
+        </section>
+
+        <section class="pg-section">
             <h2>Users</h2>
             <div class="pg-users">
                 <Stack gap="2xs" class="pg-list">
@@ -248,7 +265,6 @@ async function askDelete() {
             </template>
         </AppModal>
 
-        <GlobalConfirmDialog />
         <AppToast />
     </main>
 </template>

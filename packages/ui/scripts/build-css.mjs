@@ -1,12 +1,13 @@
 /**
  * Build the stylesheets @karyl-chan/ui publishes, so a consumer needs no Master CSS:
  *
- *   dist/ui.css    Master UI's theme, karyl's colors (src/theme/karyl.css) and the component stylesheets listed
- *                  in COMPONENTS, compiled to plain CSS, with every theme token registered
+ *   dist/ui.css    Master UI's theme, every Master UI component and layout stylesheet, and karyl's theme
+ *                  (src/theme/karyl.css), compiled to plain CSS, with every theme token registered
  *   dist/base.css  the base layer of the Master CSS preset (box-sizing, form control fonts, …)
  *
- * This is how Master UI builds its own standalone.css (packages/ui/scripts/build.ts upstream), with a subset of
- * components and karyl's theme after the library's. Needs Node 24 (@master/css-compiler).
+ * This is how Master UI builds its own standalone.css (packages/ui/scripts/build.ts upstream), with karyl's theme
+ * after the library's. The build fails when a class a Master UI contract names is missing from ui.css, so a
+ * consumer can write any contract's markup against it. Needs Node 24 (@master/css-compiler).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -21,26 +22,18 @@ const masterUi = (file) => readFileSync(require.resolve(`@master/ui/${file}`), '
 const local = (file) => readFileSync(new URL(file, root), 'utf8')
 
 /**
- * The Master UI component stylesheets ui.css carries: the ones this package's components render, the ones that
- * replace the wrappers it no longer has (button, badge, switch, progress), and the everyday parts a page around
- * them reaches for. Add a name here to make its classes available to consumers.
+ * Every component and layout stylesheet, in the order master.css imports them: the order the library cascades
+ * them in.
  */
-const COMPONENTS = new Set([
-  'surface', 'card', 'divider', 'scroll-area', 'icon',
-  'button', 'link', 'input', 'select', 'checkbox', 'radio', 'switch', 'segmented',
-  'tabs', 'nav',
-  'dialog', 'popover', 'menu', 'listbox', 'combobox', 'command', 'tooltip', 'toast',
-  'alert', 'progress', 'spinner', 'skeleton', 'empty',
-  'accordion', 'expand', 'table', 'list',
-  'avatar', 'badge', 'kbd',
-])
-
-/** master.css imports every stylesheet in the order the library cascades them; keep that order. */
-const ordered = [...masterUi('master.css').matchAll(/@import\s+['"]\.\/components\/([^'"]+)\.css['"]/g)]
+const ordered = [...masterUi('master.css').matchAll(/@import\s+['"]\.\/((?:components|layouts)\/[^'"]+)\.css['"]/g)]
   .map((match) => match[1])
-  .filter((name) => COMPONENTS.has(name))
-const missing = [...COMPONENTS].filter((name) => !ordered.includes(name))
-if (missing.length) throw new Error(`Not Master UI components: ${missing.join(', ')}`)
+if (!ordered.length) throw new Error('Found no stylesheets in @master/ui/master.css')
+
+/*
+ * Helpers for markup that Master UI writes with a Master CSS utility, which a consumer without Master CSS does not
+ * have. Only the ones with no other way to say them: a name only a screen reader reads.
+ */
+const helpers = `@layer components{.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}}`
 
 const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '')
 /** Every custom property declared in an @theme block, in source order. */
@@ -56,14 +49,14 @@ function themeTokens(source) {
 
 const theme = masterUi('theme.css')
 const karyl = local('src/theme/karyl.css')
-const source = [theme, ...ordered.map((name) => masterUi(`components/${name}.css`)), karyl].join('\n\n')
+const source = [theme, ...ordered.map((path) => masterUi(`${path}.css`)), karyl].join('\n\n')
 const compiled = compileManifestSync(source, { baseManifest: preset })
 const problems = compiled.diagnostics.filter((d) => d.severity === 'error' || d.severity === 'warning')
 if (problems.length) throw new Error(`ui.css does not compile:\n${JSON.stringify(problems, null, 2)}`)
 
 /**
  * The engine emits a theme variable only when a rule reads it. Read every token once, so a consumer can use any
- * of them in its own CSS: Master UI's theme, karyl's, and the preset's spacing and font families.
+ * of them in its own CSS: Master UI's theme and the preset's spacing and font families.
  */
 const tokens = [
   ...themeTokens(theme),
@@ -86,12 +79,20 @@ const scheme = '@layer base{:root{color-scheme:light dark}[data-theme="light"],:
 const pkg = JSON.parse(local('package.json'))
 const masterPkg = JSON.parse(readFileSync(require.resolve('@master/ui/package.json'), 'utf8'))
 const banner = (what) => `/*! ${pkg.name} ${pkg.version} | ${what} | built on @master/ui ${masterPkg.version} (MIT) */\n`
-const css = `${banner(`${ordered.length} Master UI components with karyl's colors`)}@layer theme, base, defaults, components, utilities;\n${scheme}\n${themeCss}\n${compiled.css}\n`
+const css = `${banner(`every Master UI component and layout (${ordered.length}) in karyl's theme`)}@layer theme, base, defaults, components, utilities;\n${scheme}\n${themeCss}\n${compiled.css}\n${helpers}\n`
+
+/** Every class a contract names must have a rule, or a consumer's markup for it would fall flat. */
+const { contracts } = JSON.parse(readFileSync(require.resolve('@master/ui/contracts.json'), 'utf8'))
+const escape = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const unstyled = contracts
+  .flatMap((contract) => (contract.classes ?? []).map((entry) => `${contract.name}: .${entry.name}`))
+  .filter((label) => !new RegExp(`\\.${escape(label.split(': .')[1])}(?![\\w-])`).test(css))
+if (unstyled.length) throw new Error(`ui.css has no rule for:\n${unstyled.join('\n')}`)
 const base = banner('the base layer of the Master CSS preset') + readFileSync(require.resolve('@master/css-preset/base.css'), 'utf8')
 
 mkdirSync(new URL('dist/', root), { recursive: true })
 writeFileSync(new URL('dist/ui.css', root), css)
 writeFileSync(new URL('dist/base.css', root), base)
 const size = (text) => `${(text.length / 1024).toFixed(1)} kB (${(gzipSync(text).length / 1024).toFixed(1)} kB gzip)`
-console.log(`dist/ui.css   ${size(css)}: ${ordered.join(', ')}`)
+console.log(`dist/ui.css   ${size(css)}: ${ordered.length} stylesheets, ${contracts.length} contracts covered`)
 console.log(`dist/base.css ${size(base)}`)

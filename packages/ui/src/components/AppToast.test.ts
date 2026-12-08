@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import AppToast from './AppToast.vue';
 import { useToastStore, DEFAULT_TOAST_DURATION } from '../stores/toastStore';
+import { take } from '../test-dom';
 
 let wrapper: VueWrapper | null = null;
 
@@ -55,7 +56,7 @@ describe('AppToast', () => {
         wrapper = mount(AppToast, { attachTo: document.body });
         await nextTick();
     }
-    const items = () => Array.from(document.querySelectorAll<HTMLDialogElement>('.toast-region .toast'));
+    const items = <N extends number>(count: N) => take(document.querySelectorAll<HTMLDialogElement>('.toast-region .toast'), count);
 
     it('shows the region as a manual popover live region', async () => {
         await render();
@@ -75,7 +76,7 @@ describe('AppToast', () => {
         store.show('s', 'success');
         await nextTick();
 
-        const [e, w, i, s] = items();
+        const [e, w, i, s] = items(4);
         expect(e.getAttribute('role')).toBe('alert');
         expect(w.getAttribute('role')).toBe('alert');
         expect(i.hasAttribute('role')).toBe(false);
@@ -92,7 +93,7 @@ describe('AppToast', () => {
         const store = useToastStore();
         store.show('timed', 'info');
         await nextTick();
-        items()[0].click();
+        items(1)[0].click();
         await nextTick();
         expect(store.items).toHaveLength(0);
     });
@@ -104,7 +105,7 @@ describe('AppToast', () => {
         store.show('sticky', 'warn', { duration: 0 });
         await nextTick();
 
-        const [timed, sticky] = items();
+        const [timed, sticky] = items(2);
         expect(timed.querySelector('.toast-close')).toBeNull();
         const close = sticky.querySelector<HTMLButtonElement>('.toast-close');
         expect(close?.getAttribute('aria-label')).toBe('Dismiss');

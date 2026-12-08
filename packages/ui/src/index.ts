@@ -1,11 +1,12 @@
 // @karyl-chan/ui — shared Vue UI for the karyl-chan bot frontend and plugin webuis, built on Master UI's
-// native markup and CSS (https://github.com/master-co/ui) with karyl-chan's colours.
+// native markup and CSS (https://github.com/master-co/ui), in Master UI's colours with tighter corners.
 //
 // The styles are plain CSS, precompiled at build time; import them once near the app root, in this order:
 //   import "@karyl-chan/ui/base.css"; // Master CSS preset base (reset, typography)
-//   import "@karyl-chan/ui/ui.css";   // Master UI components + karyl theme tokens
-// Consumers do not need Master CSS themselves. Any page may also use Master UI's class names directly
-// (`btn btn-primary`, `badge`, `switch`, `progress` …) for parts that have no component here.
+//   import "@karyl-chan/ui/ui.css";   // every Master UI component and layout + karyl's theme
+// Consumers do not need Master CSS themselves. Any page may also write any Master UI component's markup directly
+// (`btn btn-primary`, `badge`, `switch`, `kanban` …); the ones that need a script take it from
+// `@karyl-chan/ui/behaviors`, attached with `useBehavior`. See README.md.
 
 // ── Layout primitives ────────────────────────────────────────────────────
 // Own the space BETWEEN elements so views don't hand-author flex+gap or per-element margins. `gap` takes
@@ -39,7 +40,6 @@ export { default as AppTextField } from "./components/AppTextField.vue";
 export { default as AppTabsRouted } from "./components/AppTabsRouted.vue";
 export { default as AppToast } from "./components/AppToast.vue";
 export { default as Draggable } from "./components/Draggable.vue";
-export { default as GlobalConfirmDialog } from "./components/GlobalConfirmDialog.vue";
 export { default as UnreadPill } from "./components/UnreadPill.vue";
 export { default as UserAvatar } from "./components/UserAvatar.vue";
 export { default as UserCard } from "./components/UserCard.vue";
@@ -66,12 +66,13 @@ export {
   useOverlayExtras,
 } from "./composables/use-app-shell";
 export type { AppShellContext, OverlayView } from "./composables/use-app-shell";
+export { useBehavior } from "./composables/use-behavior";
+export type { Behavior } from "./composables/use-behavior";
 export { useBreakpoint } from "./composables/use-breakpoint";
 export { useColorScheme } from "./composables/use-color-scheme";
 export type { ColorScheme } from "./composables/use-color-scheme";
 export { useConfirm } from "./composables/use-confirm";
 export type { ConfirmOptions } from "./composables/use-confirm";
-export { useEscapeStack } from "./composables/use-escape-stack";
 export { useFileDrop } from "./composables/use-file-drop";
 export type { FileDropHandlers } from "./composables/use-file-drop";
 export { useLongPress } from "./composables/use-long-press";

@@ -1,68 +1,159 @@
 /*
- * karyl-chan's colors on Master UI.
+ * karyl-chan's theme on Master UI.
  *
- * Only colors change here. Shape, lines' widths, shadows' geometry, type, spacing and motion stay Master UI's
- * (Moonstone / Obsidian). The values come from the palette @karyl-chan/ui used before it moved to Master UI:
- * a gray-zinc light theme and Discord's dark theme, with Discord blurple as the brand.
+ * Light surfaces, lines and inks, focus and shadows stay Master UI's (Moonstone): they carry the finish. In the
+ * dark the panels, lines and text inks are Discord's. karyl keeps its own loud colors: the brand (Discord
+ * blurple) and the status colors, from the palette @karyl-chan/ui used before it moved to Master UI.
  *
- * Written in Master CSS's @theme syntax and compiled with the library by scripts/build-css.mjs.
+ * Corners are tighter than Master UI's. Every component draws its corner as its radius times --corner-scale,
+ * and a holder's radius is its content's plus the inset divided by the scale, so lowering the scale tightens
+ * every corner together and nested corners still line up. Pills (999px) stay pills.
+ *
+ * Written in Master CSS syntax and compiled with the library by scripts/build-css.mjs, after Master UI's theme.
  */
 @theme {
-  /* Surfaces */
-  --color-surface-base: light-dark(#f9fafb, #1e1f22);
-  --color-surface-tray: light-dark(#f3f4f6, #1e1f22);
-  --color-surface-raised: light-dark(#ffffff, #2b2d31);
-  --color-surface-raised-low: light-dark(#fcfcfd, #292b2f);
-  --color-surface-inset: light-dark(#f3f4f6, #1e1f22);
-  --color-surface-inset-hover: light-dark(#eceef1, #1a1b1e);
-  --color-surface-floating: light-dark(#ffffff, #313338);
-  --color-surface-chip: light-dark(#f3f4f6, #3a3c44);
-  --color-surface-inverse: light-dark(#1f2937, #f2f3f5);
-  --color-surface-inverse-high: light-dark(#283342, #fbfbfc);
-  --color-surface-inverse-low: light-dark(#1a2230, #e9eaed);
-  --color-surface-scrim: light-dark(rgb(0 0 0 / .5), rgb(0 0 0 / .6));
-  --color-surface-tip: light-dark(#1f2937, #3a3c44);
+  /*
+   * Panels in the dark: Discord's dark theme (its settings panel: #1a1a1e beside #202024, fields #1c1c20, a
+   * chosen row #2e2e33, quiet hairlines). The light half of each token is Master UI's Moonstone, unchanged.
+   */
+  --color-surface-base: light-dark(oklch(98.6% .0008 265), #1a1a1e);
+  --color-surface-tray: light-dark(oklch(96% .0012 265), #17171a);
+  --color-surface-raised: light-dark(oklch(100% 0 none), #202024);
+  --color-surface-raised-low: light-dark(oklch(99.3% .0005 265), #1e1e22);
+  --color-surface-inset: light-dark(oklch(96.6% .0011 265), #1c1c20);
+  --color-surface-inset-hover: light-dark(oklch(95.8% .0012 265), #18181b);
+  --color-surface-floating: light-dark(oklch(100% 0 none), #242428);
+  --color-surface-chip: light-dark(oklch(96.5% .0011 265), rgb(255 255 255 / .08));
+  --color-surface-scrim: light-dark(oklch(18% 0 none / .2), rgb(0 0 0 / .7));
 
-  /* Lines: the old borders, with the half-pixel rings drawn in the same ink. */
-  --color-line-hair: light-dark(rgb(17 24 39 / .07), rgb(255 255 255 / .06));
-  --color-line-contour: light-dark(rgb(17 24 39 / .13), rgb(255 255 255 / .13));
-  --color-line-divider: light-dark(#e5e7eb, #3f4248);
-  --color-line-strong: light-dark(#d1d5db, #4e5058);
-  --color-line-mark: light-dark(rgb(17 24 39 / .32), rgb(255 255 255 / .34));
+  --color-line-hair: light-dark(oklch(22% .002 265 / .065), rgb(255 255 255 / .05));
+  --color-line-contour: light-dark(oklch(22% .002 265 / .12), rgb(255 255 255 / .1));
+  --color-line-divider: light-dark(oklch(22% .002 265 / .12), rgb(255 255 255 / .07));
+  --color-line-strong: light-dark(oklch(22% .002 265 / .2), rgb(255 255 255 / .16));
 
-  /* Text */
-  --color-text-strong: light-dark(#111827, #f2f3f5);
-  --color-text-body: light-dark(#111827, #dbdee1);
-  --color-text-muted: light-dark(#6b7280, #a3a6aa);
-  --color-text-disabled: light-dark(#9ca3af, #80848e);
-  --color-text-inverse: light-dark(#f9fafb, #1e1f22);
-  --color-focus: light-dark(#5865f2, #a5b4fc);
-  --color-focus-halo: light-dark(rgb(88 101 242 / .18), rgb(165 180 252 / .2));
+  --color-text-strong: light-dark(oklch(21% .0022 265), #fbfbfb);
+  --color-text-body: light-dark(oklch(39.8% .0028 265), #dbdcdf);
+  --color-text-muted: light-dark(oklch(48.6% .003 265), #abacb2);
+  --color-text-disabled: light-dark(oklch(68.6% .0028 265), #6b6c73);
+  --color-text-inverse: light-dark(oklch(98.6% .0008 265), #1a1a1e);
 
-  /* Ink: a control filled with the inverse surface (the primary button). */
-  --color-ink-high: light-dark(#2b3647, #fbfbfc);
-  --color-ink-low: light-dark(#1f2937, #ebecee);
-  --color-ink-high-hover: light-dark(#354154, #ffffff);
-  --color-ink-low-hover: light-dark(#263142, #f2f3f5);
-  --color-ink-pressed: light-dark(#18202c, #dbdee1);
-
-  /* Highlighter, underline and the skeleton's sheen follow the same inks. */
-  --color-mark: light-dark(rgb(88 101 242 / .14), rgb(165 180 252 / .2));
-  --color-mark-underline: light-dark(rgb(88 101 242 / .3), rgb(165 180 252 / .36));
+  /* Brand: Discord blurple. */
+  --color-brand: #5865f2;
+  --color-brand-ink: #ffffff;
+  --color-brand-text: light-dark(#4338ca, #a5b4fc);
 
   /* Status */
   --color-info: light-dark(#2563eb, #93c5fd);
   --color-success: light-dark(#15803d, #4ade80);
   --color-warning: light-dark(#b45309, #fbbf24);
   --color-danger: light-dark(#b91c1c, #f87171);
-
-  /* Brand: Discord blurple. */
-  --color-brand: #5865f2;
-  --color-brand-ink: #ffffff;
-  --color-brand-text: light-dark(#4338ca, #a5b4fc);
 }
 
-/* The page wears the base surface and the body ink, as the old reset did. */
+@layer theme {
+  :root, :host {
+    --corner-scale: .4;
+  }
+
+  /* Master UI's squircle scale (1.6), by the same factor. */
+  @supports (corner-shape: squircle) {
+    :root, :host {
+      --corner-scale: .64;
+    }
+  }
+}
+
+/*
+ * Dialogs and drawers keep rounder corners than the rest: a sheet that stands over the page reads as one
+ * object. --dialog-radius is the dialog's public radius; at the scale above it draws about 12px (a circle) or
+ * 20px (a squircle). Outside components.ui, so it wins over the stylesheet's own value.
+ */
+@layer components {
+  .dialog {
+    --dialog-radius: 2rem;
+  }
+
+  /*
+   * The primary button is blurple, as Discord's is, instead of Master UI's ink: Master UI's own recipe for a
+   * control of one hue (the one btn-brand wears), toned with the brand. Disabled or busy it fades (below), and
+   * btn-primary btn-danger keeps its red.
+   */
+  .btn.btn-primary:not(.btn-danger, :disabled, [aria-disabled="true"], [aria-busy="true"]) {
+    --tone: var(--color-brand);
+    --tone-ink: var(--color-brand-ink);
+    @apply --control-tone;
+
+    @media (hover: hover) {
+      &:hover {
+        @apply --control-tone-hover;
+      }
+    }
+
+    &:active {
+      @apply --control-tone-pressed;
+    }
+  }
+
+  /*
+   * A busy button looks disabled until the work ends, as Master UI draws a disabled one of its kind: a flat well
+   * in disabled ink (a quiet one keeps no material), with its spinner in the same ink. It keeps aria-busy's
+   * cursor and stays focusable.
+   */
+  .btn[aria-busy="true"] {
+    translate: none;
+    background: var(--color-surface-inset);
+    color: var(--color-text-disabled);
+    box-shadow: var(--shadow-flat);
+
+    &.btn-quiet {
+      background: transparent;
+      box-shadow: none;
+    }
+  }
+
+  /*
+   * A disabled primary stays blurple at half strength, as Discord's does, instead of Master UI's grey well; a busy
+   * one looks the same (see above). Its label and spinner fade with it.
+   */
+  .btn.btn-primary:not(.btn-danger):is(:disabled, [aria-disabled="true"], [aria-busy="true"]) {
+    --tone: var(--color-brand);
+    --tone-ink: var(--color-brand-ink);
+    @apply --control-tone;
+    opacity: .5;
+  }
+
+  /*
+   * What Master UI fills with ink when it is on fills with the brand instead, as in Discord: a switch that is on,
+   * a checked checkbox or radio, a progress bar and ring. The mark, the dot and the thumb on it turn white, the
+   * brand's ink. Forced colors keep the system's own drawing.
+   */
+  @media (forced-colors: none) {
+    .switch:checked {
+      background: var(--color-brand);
+
+      &::before {
+        background: linear-gradient(180deg, var(--color-thumb-high), var(--color-thumb-low));
+      }
+    }
+
+    :is(.checkbox:is(:checked, :indeterminate), .radio:checked) {
+      background: var(--color-brand);
+
+      &::after {
+        background: var(--color-brand-ink);
+      }
+    }
+  }
+
+  .progress {
+    --progress-color: var(--color-brand);
+  }
+
+  .progress-ring {
+    --progress-ring-color: var(--color-brand);
+  }
+}
+
+/* The page wears the base surface and the body ink. */
 @layer base {
   body {
     background: var(--color-surface-base);

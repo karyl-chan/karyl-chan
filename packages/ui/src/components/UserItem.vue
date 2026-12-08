@@ -46,7 +46,8 @@ const props = withDefaults(defineProps<{
 });
 
 const emit = defineEmits<{
-    (e: 'click'): void;
+    /** The row's own click, for a modifier key or a middle click. */
+    (e: 'click', event: MouseEvent): void;
 }>();
 
 defineSlots<{
@@ -57,8 +58,8 @@ defineSlots<{
 const hover = ref(false);
 const tag = computed(() => (props.interactive ? 'button' : 'div'));
 
-function onClick() {
-    if (!props.disabled) emit('click');
+function onClick(event: MouseEvent) {
+    if (!props.disabled) emit('click', event);
 }
 </script>
 

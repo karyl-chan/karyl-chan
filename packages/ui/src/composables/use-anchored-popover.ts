@@ -1,4 +1,4 @@
-import { nextTick, onBeforeUnmount, onMounted, watch, type Ref, type WritableComputedRef } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, onUpdated, watch, type Ref, type WritableComputedRef } from 'vue';
 import {
     anchorTo,
     isElement,
@@ -111,6 +111,27 @@ export function useAnchoredPopover(options: AnchoredPopoverOptions) {
             if (element && isPopoverOpen(element)) place(element);
         }
     };
+}
+
+/**
+ * Tells assistive tech what the trigger opens and whether it is open: `aria-haspopup` and `aria-expanded` on the
+ * slotted trigger, the first element in its `display: contents` wrapper. Set again after each render, since the
+ * caller's slot may swap the element. An `aria-haspopup` the caller wrote is kept.
+ */
+export function useTriggerAria(
+    wrap: Ref<HTMLElement | null>,
+    open: Ref<boolean> | WritableComputedRef<boolean>,
+    haspopup: 'menu' | 'dialog'
+) {
+    function apply() {
+        const element = wrap.value?.firstElementChild;
+        if (!element) return;
+        if (!element.hasAttribute('aria-haspopup')) element.setAttribute('aria-haspopup', haspopup);
+        element.setAttribute('aria-expanded', open.value ? 'true' : 'false');
+    }
+    watch([wrap, () => open.value], apply, { flush: 'post' });
+    onMounted(apply);
+    onUpdated(apply);
 }
 
 /**

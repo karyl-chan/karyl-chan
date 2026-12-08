@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useBreakpoint } from '../composables/use-breakpoint';
-import { useAnchoredPopover, useTriggerPress } from '../composables/use-anchored-popover';
+import { useAnchoredPopover, useTriggerAria, useTriggerPress } from '../composables/use-anchored-popover';
 import type { Placement, VirtualElement } from '../lib/anchor';
 import AppModal from './AppModal.vue';
 
@@ -13,7 +13,8 @@ import AppModal from './AppModal.vue';
  *
  * Two ways to wire the trigger:
  *   1. `#trigger` slot — wrapped in a `display: contents` span, so it sits in the caller's layout as is;
- *      a click anywhere on it toggles the popover, and its first element is the anchor.
+ *      a click anywhere on it toggles the popover, and its first element is the anchor. That element gets
+ *      `aria-haspopup="dialog"` (unless it names its own) and `aria-expanded`.
  *   2. `referenceEl` — an element elsewhere, or a point (`createVirtualElement(x, y)`), for one popover
  *      shared by many rows or opened at a text selection. No click wiring; the caller drives `open`.
  *      After mutating a virtual element in place, call the exposed `update()`.
@@ -81,6 +82,7 @@ const { onToggle, onKeydown, update } = useAnchoredPopover({
     closeOnEscape: () => props.closeOnEscape
 });
 const trigger = useTriggerPress(isOpen);
+useTriggerAria(triggerWrap, isOpen, 'dialog');
 
 function open() { isOpen.value = true; }
 function close() { isOpen.value = false; }

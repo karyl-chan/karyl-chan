@@ -30,21 +30,23 @@ export function nextTabKey(
   orientation: TabOrientation = "horizontal",
 ): string | null {
   const enabled = tabs.filter((t) => !t.disabled);
-  if (enabled.length === 0) return null;
+  const first = enabled[0];
+  const last = enabled[enabled.length - 1];
+  if (!first || !last) return null;
 
   const forward =
     key === "ArrowRight" || (orientation === "vertical" && key === "ArrowDown");
   const backward =
     key === "ArrowLeft" || (orientation === "vertical" && key === "ArrowUp");
 
-  if (key === "Home") return enabled[0].key;
-  if (key === "End") return enabled[enabled.length - 1].key;
+  if (key === "Home") return first.key;
+  if (key === "End") return last.key;
   if (!forward && !backward) return null;
 
   const idx = enabled.findIndex((t) => t.key === current);
-  if (idx === -1) return forward ? enabled[0].key : enabled[enabled.length - 1].key;
+  if (idx === -1) return forward ? first.key : last.key;
   const step = forward ? 1 : -1;
-  return enabled[(idx + step + enabled.length) % enabled.length].key;
+  return enabled[(idx + step + enabled.length) % enabled.length]?.key ?? null;
 }
 
 /**

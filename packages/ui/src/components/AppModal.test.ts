@@ -3,6 +3,11 @@ import { h, nextTick } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { vi } from 'vitest';
 import { phone } from '../test-phone';
+import { take } from '../test-dom';
+import { drawer } from '@master/ui/behaviors/drawer.js';
+
+// The drawer behavior needs a real browser (scroll snapping, IntersectionObserver); count its attachments instead.
+vi.mock('@master/ui/behaviors/drawer.js', () => ({ drawer: vi.fn(() => vi.fn()) }));
 import AppModal from './AppModal.vue';
 
 // jsdom lacks the modal half of <dialog>; vitest.setup.ts stubs showModal / close.
@@ -19,8 +24,9 @@ function track<T extends VueWrapper>(w: T): T {
     return w;
 }
 
-function dialogs(): HTMLDialogElement[] {
-    return Array.from(document.querySelectorAll<HTMLDialogElement>('dialog.dialog'));
+/** The dialog a test mounted (there is one), as a one-item tuple. */
+function dialogs(): [HTMLDialogElement] {
+    return take(document.querySelectorAll<HTMLDialogElement>('dialog.dialog'), 1);
 }
 
 function press(target: EventTarget, type: 'pointerdown' | 'click', x: number) {
@@ -175,5 +181,27 @@ describe('AppModal', () => {
         dialog.scrollTo = scrollTo as unknown as HTMLDialogElement['scrollTo'];
         dialog.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'open' }));
         expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
+    });
+
+    it('attaches the drawer behavior afresh each time the sheet closes', async () => {
+        phone();
+        const attach = vi.mocked(drawer);
+        attach.mockClear();
+        track(mount(AppModal, {
+            attachTo: document.body,
+            props: { visible: true, title: 'T' }
+        }));
+        await nextTick();
+        const [dialog] = dialogs();
+        expect(attach).toHaveBeenCalledTimes(1);
+        const first = attach.mock.results[0]!.value as ReturnType<typeof vi.fn>;
+
+        dialog.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'closed' }));
+        expect(first).toHaveBeenCalledTimes(1);
+        expect(attach).toHaveBeenCalledTimes(2);
+
+        // The handler is attached once again, not twice: one more close attaches it once more.
+        dialog.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'closed' }));
+        expect(attach).toHaveBeenCalledTimes(3);
     });
 });

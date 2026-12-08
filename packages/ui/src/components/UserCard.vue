@@ -144,16 +144,27 @@ const showNicknameLine = computed(
     }
 }
 
-/* The banner: card-media at a 3 : 1 strip, the picture covering it. */
+/*
+ * The banner: card-media at a 3 : 1 strip, the picture covering it. While loading it is a skeleton, whose band of
+ * light needs its own size and position to travel.
+ */
 .karyl-user-card-banner {
     aspect-ratio: 3 / 1;
+}
+.karyl-user-card-banner:not(.skeleton) {
     background-position: center;
     background-size: cover;
 }
 
-/* The avatar sits over the banner's lower edge, ringed in the card's surface. */
+/*
+ * The avatar sits over the banner's lower edge, ringed in the card's surface and backed by it: the avatar's own
+ * chip tone is translucent, and a picture with transparent parts would show the banner through.
+ */
 .karyl-user-card-avatar {
     margin-block-start: calc(-36px - 1rem);
+    background:
+        linear-gradient(var(--color-surface-chip), var(--color-surface-chip)),
+        var(--surface-color, var(--color-surface-raised));
     box-shadow: 0 0 0 4px var(--surface-color, var(--color-surface-raised));
 }
 

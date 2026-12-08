@@ -66,12 +66,24 @@ const classes = computed(() => (isMobile.value
 watchEffect((onCleanup) => {
     const dialog = root.value;
     if (!dialog || !isMobile.value) return;
-    const detach = drawer(dialog);
-    // After the drawer's own `toggle` handler, which nudges the panel to its rest with a `scrollBy` (below).
+    let detach = () => {};
     const onToggle = (event: Event) => {
         if ((event as ToggleEvent).newState === 'open') restSheet(dialog);
+        else attach();
     };
-    dialog.addEventListener('toggle', onToggle);
+    /*
+     * The behavior, and this handler after the drawer's own `toggle` handler (which nudges the panel to its rest
+     * with a `scrollBy`, below). It is attached afresh each time the sheet closes: a mouse drag let go of outside
+     * the window never sees its release, and the behavior would carry the panel with the next plain move of the
+     * mouse once the sheet opens again, swiping it straight away.
+     */
+    function attach() {
+        dialog!.removeEventListener('toggle', onToggle);
+        detach();
+        detach = drawer(dialog!);
+        dialog!.addEventListener('toggle', onToggle);
+    }
+    attach();
     onCleanup(() => {
         dialog.removeEventListener('toggle', onToggle);
         detach();

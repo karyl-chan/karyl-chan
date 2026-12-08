@@ -1,9 +1,8 @@
 <script setup lang="ts" generic="V extends string | number | null">
-import { computed, ref, useId, watch, watchEffect } from 'vue';
+import { computed, nextTick, ref, useId, watch, watchEffect } from 'vue';
 import ChevronDownIcon from '@master/icons-vue/native/16/soft/chevron-down';
 import SearchIcon from '@master/icons-vue/native/16/soft/search';
 import { combobox } from '@master/ui/behaviors/combobox.js';
-import { command } from '@master/ui/behaviors/command.js';
 import { listbox } from '@master/ui/behaviors/listbox.js';
 import { useBreakpoint } from '../composables/use-breakpoint';
 import AppModal from './AppModal.vue';
@@ -17,15 +16,18 @@ import AppModal from './AppModal.vue';
  * - `filter`: a Master UI `combobox` — a text field that filters a `listbox` as you type, driven by Master
  *   UI's combobox behavior. For long lists.
  * - Phone-sized viewport, either way: a select-like button that opens a sheet (AppModal) holding the options
- *   as a `listbox` (Master UI's listbox behavior: arrows, Home / End, typing to jump). With `filter` a search
- *   field stands over the list — Master UI's command palette interior, driven by its `command` behavior.
+ *   as a `listbox` in the sheet's body, its words lined up with the sheet's title (Master UI's listbox
+ *   behavior: arrows, Home / End, typing to jump). With `filter` a search field, a Master UI `input-group` like
+ *   any other field, stands over the list and filters it; the arrows and Enter work the list from the field.
  *   Picking an option closes the sheet.
  *
  * What this adds over the bare controls: values of any type (strings, numbers, null) — the controls carry
  * an option's index and this component maps it back — and grouping from a `group` field on each option.
  *
- * With `label` the control is wrapped in a Master UI `field` that names it; otherwise name it with
- * `ariaLabel` (or a `<label for>` of your own via the forwarded `id`).
+ * With `label` the control is wrapped in a Master UI `field` that names it (`hideLabel` keeps the name without
+ * showing it); otherwise name it with `ariaLabel` (or a `<label for>` of your own via the forwarded `id`).
+ * `hint` and `error` stand under the control, outside the label, tied to it with `aria-describedby`; an error
+ * also makes it `aria-invalid`, and Master UI swaps the hint for it.
  */
 export interface SelectOption<V> {
     value: V;
@@ -44,8 +46,14 @@ const props = withDefaults(defineProps<{
     disabled?: boolean;
     /** Visible label: wraps the control in a Master UI `field`. */
     label?: string;
-    /** Accessible name when there is no visible label. */
+    /** Name the control with `label` without showing it. */
+    hideLabel?: boolean;
+    /** Accessible name when there is no label. */
     ariaLabel?: string;
+    /** A quiet line under the control. */
+    hint?: string;
+    /** An error under the control, in place of the hint. */
+    error?: string;
     /** Use a filtering combobox instead of the native select. */
     filter?: boolean;
     /** Accessible name of the combobox's toggle button. */
@@ -61,7 +69,10 @@ const props = withDefaults(defineProps<{
     placeholder: '',
     disabled: false,
     label: '',
+    hideLabel: false,
     ariaLabel: undefined,
+    hint: '',
+    error: '',
     filter: false,
     toggleLabel: 'Show options',
     noMatchesLabel: 'No matches',
@@ -77,6 +88,20 @@ const emit = defineEmits<{
 const generated = useId();
 const controlId = computed(() => props.id ?? generated);
 const listId = `${generated}-list`;
+const hintId = `${generated}-hint`;
+const errorId = `${generated}-error`;
+
+/** A `field` around the control when there is a label, a hint or an error to hold. */
+const asField = computed(() => !!(props.label || props.hint || props.error));
+const showLabel = computed(() => !!props.label && !props.hideLabel);
+/** `aria-label` of the control: the hidden label, or `ariaLabel` when there is no label at all. */
+const controlName = computed(() => (props.label ? (props.hideLabel ? props.label : undefined) : props.ariaLabel));
+/** Bound on the control as one bag: its name, what describes it, and whether it is in error. */
+const described = computed(() => ({
+    'aria-label': controlName.value,
+    'aria-describedby': [props.hint && hintId, props.error && errorId].filter(Boolean).join(' ') || undefined,
+    'aria-invalid': props.error ? 'true' as const : undefined
+}));
 
 const selectedIndex = computed(() => props.options.findIndex((option) => option.value === props.modelValue));
 
@@ -135,27 +160,18 @@ function onComboChange() {
     if (typeof value === 'string') pick(Number(value));
 }
 
-// ── Phone sheet (filter on a phone) ──────────────────────────────────
+// ── Phone sheet ──────────────────────────────────────────────────────
 const { isMobile } = useBreakpoint();
 const sheet = computed(() => isMobile.value);
 const sheetOpen = ref(false);
-const sheetModal = ref<InstanceType<typeof AppModal> | null>(null);
 const sheetList = ref<HTMLElement | null>(null);
 const selectedLabel = computed(() => props.options[selectedIndex.value]?.label ?? '');
 const sheetTitle = computed(() => props.drawerTitle || props.label || props.ariaLabel || props.placeholder || '');
 
-// The command behavior filters the list as the reader types, moves the active option with the arrows, and
-// closes the dialog when an option is clicked (AppModal reports that as `close`). Its parts mount with the
-// open sheet, so it attaches each time the sheet opens.
-// Without a filter the listbox behavior gives the list its keys; a chosen option is picked and closes it.
+// Without a filter the listbox behavior gives the list its keys; a chosen option is picked and closes the sheet.
 watchEffect((onCleanup) => {
-    const dialog = sheetModal.value?.dialog as HTMLDialogElement | null | undefined;
     const list = sheetList.value;
-    if (!dialog || !list) return;
-    if (props.filter) {
-        onCleanup(command(dialog, { shortcut: false }));
-        return;
-    }
+    if (!list || props.filter) return;
     const attached = listbox(list);
     const onChange = () => {
         const value = attached.value;
@@ -167,6 +183,56 @@ watchEffect((onCleanup) => {
         attached();
     });
 }, { flush: 'post' });
+
+/*
+ * With a filter the field filters the list as Master UI's listbox expects a script to: options that do not
+ * hold the query get `hidden` (the stylesheet then hides an emptied group and shows the empty state), and the
+ * active option is `aria-selected`, named by the field's `aria-activedescendant`.
+ */
+const query = ref('');
+const activeIndex = ref(-1);
+const matches = (option: SelectOption<V>) => option.label.toLowerCase().includes(query.value.trim().toLowerCase());
+const reachable = computed(() => props.options
+    .map((option, index) => ({ option, index }))
+    .filter(({ option }) => !option.disabled && matches(option))
+    .map(({ index }) => index));
+
+watch(sheetOpen, (open) => {
+    if (!open) return;
+    query.value = '';
+    activeIndex.value = reachable.value.includes(selectedIndex.value) ? selectedIndex.value : (reachable.value[0] ?? -1);
+});
+watch(query, () => {
+    activeIndex.value = reachable.value[0] ?? -1;
+});
+watch(activeIndex, (index) => nextTick(() => reveal(index)));
+
+/** Scroll the list, and only the list, to an option: scrollIntoView would also move the sheet's swipe track. */
+function reveal(index: number) {
+    const list = sheetList.value;
+    const option = list?.querySelector<HTMLElement>(`[data-value="${index}"]`);
+    if (!list || !option) return;
+    const outer = list.getBoundingClientRect();
+    const inner = option.getBoundingClientRect();
+    if (inner.top < outer.top) list.scrollTop -= outer.top - inner.top;
+    else if (inner.bottom > outer.bottom) list.scrollTop += inner.bottom - outer.bottom;
+}
+
+function onSearchKey(event: KeyboardEvent) {
+    // While an input method composes, Enter and the arrows belong to it.
+    if (event.isComposing || event.keyCode === 229) return;
+    const list = reachable.value;
+    const at = list.indexOf(activeIndex.value);
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (!list.length) return;
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        activeIndex.value = list[at < 0 ? 0 : Math.min(list.length - 1, Math.max(0, at + step))] ?? -1;
+    } else if (event.key === 'Enter' && at >= 0) {
+        event.preventDefault();
+        onSheetPick(activeIndex.value);
+    }
+}
 
 watch(sheet, (on) => {
     if (!on) sheetOpen.value = false;
@@ -180,8 +246,8 @@ function onSheetPick(index: number) {
 </script>
 
 <template>
-    <div :class="label ? 'field' : 'karyl-select-bare'">
-        <label v-if="label" :for="controlId">{{ label }}</label>
+    <div :class="asField ? 'field' : 'karyl-select-bare'">
+        <label v-if="showLabel" :for="controlId">{{ label }}</label>
 
         <button
             v-if="sheet"
@@ -190,9 +256,8 @@ function onSheetPick(index: number) {
             :class="['select', 'karyl-select-trigger', { 'karyl-select-empty': selectedIndex < 0 }]"
             aria-haspopup="dialog"
             :aria-expanded="sheetOpen ? 'true' : 'false'"
-            :aria-label="label ? undefined : ariaLabel"
             :disabled="disabled"
-            v-bind="$attrs"
+            v-bind="{ ...described, ...$attrs }"
             @click="sheetOpen = true"
         >
             <span class="karyl-select-value">{{ selectedIndex >= 0 ? selectedLabel : placeholder }}</span>
@@ -205,8 +270,7 @@ function onSheetPick(index: number) {
             class="select"
             :value="selectedIndex >= 0 ? String(selectedIndex) : ''"
             :disabled="disabled"
-            :aria-label="label ? undefined : ariaLabel"
-            v-bind="$attrs"
+            v-bind="{ ...described, ...$attrs }"
             @change="onSelectChange"
         >
             <option v-if="selectedIndex < 0" class="select-option" value="" disabled>{{ placeholder }}</option>
@@ -242,7 +306,7 @@ function onSheetPick(index: number) {
                     :aria-controls="listId"
                     aria-autocomplete="list"
                     autocomplete="off"
-                    :aria-label="label ? undefined : ariaLabel"
+                    v-bind="described"
                     :placeholder="placeholder"
                     :disabled="disabled"
                     @change="onComboChange"
@@ -288,33 +352,38 @@ function onSheetPick(index: number) {
             </div>
         </div>
 
+        <p v-if="hint" :id="hintId" class="field-hint">{{ hint }}</p>
+        <p v-if="error" :id="errorId" class="field-error" role="alert">{{ error }}</p>
+
         <AppModal
             v-if="sheet"
-            ref="sheetModal"
             :visible="sheetOpen"
             :title="sheetTitle"
             class="karyl-select-sheet"
             @close="sheetOpen = false"
         >
-            <label v-if="filter" class="command-search">
+            <label v-if="filter" class="input-group">
                 <SearchIcon class="icon" aria-hidden="true" />
                 <input
-                    class="command-input"
+                    v-model="query"
+                    class="input-group-field"
                     type="search"
                     role="combobox"
                     aria-expanded="true"
                     :aria-controls="`${listId}-sheet`"
                     aria-autocomplete="list"
+                    :aria-activedescendant="activeIndex >= 0 ? `${listId}-sheet-${activeIndex}` : undefined"
                     autocomplete="off"
                     :aria-label="filterPlaceholder"
                     :placeholder="filterPlaceholder"
                     autofocus
+                    @keydown="onSearchKey"
                 >
             </label>
             <div
                 :id="`${listId}-sheet`"
                 ref="sheetList"
-                class="listbox command-list"
+                class="listbox karyl-select-sheet-list"
                 role="listbox"
                 :aria-label="sheetTitle"
                 :tabindex="filter ? undefined : 0"
@@ -335,6 +404,8 @@ function onSheetPick(index: number) {
                             class="listbox-option"
                             role="option"
                             :data-value="String(item.index)"
+                            :hidden="filter && !matches(item.option)"
+                            :aria-selected="filter && item.index === activeIndex ? 'true' : undefined"
                             :aria-checked="item.index === selectedIndex ? 'true' : 'false'"
                             :aria-disabled="item.option.disabled || undefined"
                             @click="onSheetPick(item.index)"
@@ -348,6 +419,8 @@ function onSheetPick(index: number) {
                             class="listbox-option"
                             role="option"
                             :data-value="String(item.index)"
+                            :hidden="filter && !matches(item.option)"
+                            :aria-selected="filter && item.index === activeIndex ? 'true' : undefined"
                             :aria-checked="item.index === selectedIndex ? 'true' : 'false'"
                             :aria-disabled="item.option.disabled || undefined"
                             @click="onSheetPick(item.index)"
@@ -396,14 +469,26 @@ function onSheetPick(index: number) {
 </style>
 
 <style>
-/* The sheet: the search row and the list run to its edges, as in Master UI's command palette. */
+/*
+ * The sheet: the field stays put over the list, which scrolls. The list stands in the body's padding, pulled out
+ * by its inset and an option's padding so the options' words line up with the title and the field's edge.
+ */
 .karyl-select-sheet .dialog-body {
     display: flex;
     flex-direction: column;
-    padding: 0;
+    gap: var(--spacing-sm);
 }
-.karyl-select-sheet .command-list {
-    max-height: none;
-    overflow: auto;
+.karyl-select-sheet-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-inline: calc(-1 * (var(--listbox-inset) + .5rem));
+}
+/*
+ * Rows a hair apart, as Master UI's nav items are: the active row and the one under a finger or the pointer
+ * stay two rows instead of one lit block. A margin, not a flex gap: a display here would outrank the layered
+ * rules that hide an emptied group.
+ */
+.karyl-select-sheet-list .listbox-option + .listbox-option {
+    margin-block-start: .125rem;
 }
 </style>
