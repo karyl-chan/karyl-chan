@@ -114,6 +114,7 @@ async function askDelete() {
                 <button type="button" class="btn">Default</button>
                 <button type="button" class="btn btn-quiet">Quiet</button>
                 <button type="button" class="btn btn-danger">Danger</button>
+                <button type="button" class="btn btn-primary" disabled>Disabled</button>
                 <button type="button" class="btn btn-primary" aria-busy="true">
                     <span class="spinner spinner-inline" aria-hidden="true"></span>
                     Saving
