@@ -6,8 +6,8 @@
 
 ## 原則
 
-1. **只保留 karyl 的配色。** 顏色 token 換成 karyl 的色值，其餘的形狀、框線、陰影、
-   字級、間距、動效全部沿用 Master UI 的 token 與數值。
+1. **外觀沿用 Master UI。** 配色、框線、陰影、字級、間距、動效全部用 Master UI 的 token 與數值；
+   唯一的調整是圓角整體縮小（見「配色與圓角」）。
 2. **同類型元件以 Master UI 為準。** 按鈕、欄位、對話框、選單等的設計、框線、padding、margin
    一律照 Master UI 的樣式表，不另寫一份。
 3. **包裝 Master UI 的原生元素與 CSS，不包裝它的 Vue 元件。** Master UI 的
@@ -24,7 +24,7 @@
 
 | 項目 | 舊 | 新 |
 | --- | --- | --- |
-| 樣式 | `tokens.css`、`reset.css`、`use-drawer.css`、`use-popover.css`（原始碼直接發布） | `ui.css`：建置時由 Master CSS 編譯器產生的純 CSS，含 Master UI 主題、karyl 配色與選定元件的樣式表；`base.css`：Master CSS preset 的 base 層 |
+| 樣式 | `tokens.css`、`reset.css`、`use-drawer.css`、`use-popover.css`（原始碼直接發布） | `ui.css`：建置時由 Master CSS 編譯器產生的純 CSS，含 Master UI 主題（圓角縮小）與選定元件的樣式表；`base.css`：Master CSS preset 的 base 層 |
 | 使用端設定 | 匯入四份 CSS | 匯入 `@karyl-chan/ui/base.css` 與 `@karyl-chan/ui/ui.css`；不需要安裝 Master CSS |
 | 圖示 | `@iconify/vue`（`material-symbols:*`，線上 API） | `@master/icons-vue`（內建於打包結果，離線可用） |
 | 定位 | `@popperjs/core` | 原生 `popover` + CSS anchor positioning |
@@ -43,20 +43,15 @@ Master UI 的原始樣式表要靠 Master CSS 編譯器處理（`@theme`、`@mix
 - Master UI 的規則都在 `@layer components.ui`。使用端寫在 `@layer components` 或不在任何 layer 的規則都會蓋過它，不需要 `:deep` 或加長選擇器。
 - `@master/ui` 以確切版本釘選；升級時檢查 playground 的外觀。
 
-## 配色
+## 配色與圓角
 
-`src/theme/karyl.css` 以 Master CSS 的 `@theme` 語法覆寫 Master UI 的顏色 token，色值取自舊的 `tokens.css`：
+配色直接用 Master UI 預設的 Moonstone（淺色）/ Obsidian（深色），品牌色是 indigo，不覆寫任何顏色 token。
+（早期版本把舊 `tokens.css` 的色值與 Discord blurple 搬進來，後來改回 Master UI 預設。）
 
-| Master UI token | 取自舊 token |
-| --- | --- |
-| `--color-surface-base` / `-tray` / `-raised` / `-inset` / `-floating` | `--bg-page` / `--bg-surface-2` / `--bg-surface` / `--bg-surface-2` / `--bg-surface`（深色用 Discord 的 `#313338`） |
-| `--color-surface-inverse` | `--bg-header` |
-| `--color-surface-scrim` | `--bg-overlay` |
-| `--color-line-divider` / `-strong` | `--border` / `--border-strong`（contour、hair、mark 以同一色相的半透明版本補齊） |
-| `--color-text-strong` / `-body` / `-muted` / `-disabled` | `--text-strong` / `--text` / `--text-muted` / `--text-faint` |
-| `--color-brand` / `-brand-text` | `--accent` / `--accent-text-strong`（深色 `--accent-text`） |
-| `--color-focus` | `--accent` |
-| `--color-danger` / `-success` / `-warning` / `-info` | `--danger` / 舊 success 色系 / 舊 warn 色系 / `--link` |
+`src/theme/karyl.css` 只改形狀：Master UI 的圓角對這個介面太圓。每個元件的圓角都是
+「半徑 × `--corner-scale`」，外框的半徑又是「內容半徑 + 內距 ÷ scale」，所以只把 `--corner-scale`
+乘上 0.6（圓角 1 → 0.6，支援 `corner-shape: squircle` 的瀏覽器 1.6 → 0.96），所有元件就一起變小，
+巢狀的圓角仍然對齊。膠囊形（`999px`）不受影響。要再調只改這一個係數。
 
 Master UI 的介面是單色的：主要按鈕（`btn-primary`）、開關、勾選、進度條都用墨色
 （`--color-surface-inverse`），品牌色只用在 `btn-brand` 這類「一個畫面一次」的位置。
@@ -123,6 +118,7 @@ Master UI 需要 `light-dark()`、`oklch()`、`@layer`、CSS 巢狀、`:has()`�
 
 - 匯入改成 `@karyl-chan/ui/base.css` + `@karyl-chan/ui/ui.css`，刪掉舊的四份 CSS。
 - 舊 token（`--bg-surface`、`--text-muted`、`--border`、`--accent`、`--radius-*`、`--space-*` …）全部移除，改用 Master UI 的 token。
+- 配色換成 Master UI 預設（品牌色由 Discord blurple 改為 indigo）；需要 blurple 的地方自行覆寫 `--color-brand`。
 - 直接改 ui 內部 class 的地方會失效：plugin-radio 的 `.app-btn--loading`、`.app-item-card__chevron`；
   bot 的 `:deep(.app-toggle)`、`:deep(.app-badge)`、`.mono :deep(input)`；aktest 的 `.closest(".app-popover-content")`。
 - `AppModal` 的 `width`、`padding` props 移除，改用 `size` 與 Master UI 的 dialog 版面。

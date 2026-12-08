@@ -1,7 +1,7 @@
 /**
  * Build the stylesheets @karyl-chan/ui publishes, so a consumer needs no Master CSS:
  *
- *   dist/ui.css    Master UI's theme, karyl's colors (src/theme/karyl.css) and the component stylesheets listed
+ *   dist/ui.css    Master UI's theme, karyl's tighter corners (src/theme/karyl.css) and the component stylesheets listed
  *                  in COMPONENTS, compiled to plain CSS, with every theme token registered
  *   dist/base.css  the base layer of the Master CSS preset (box-sizing, form control fonts, …)
  *
@@ -63,7 +63,7 @@ if (problems.length) throw new Error(`ui.css does not compile:\n${JSON.stringify
 
 /**
  * The engine emits a theme variable only when a rule reads it. Read every token once, so a consumer can use any
- * of them in its own CSS: Master UI's theme, karyl's, and the preset's spacing and font families.
+ * of them in its own CSS: Master UI's theme and the preset's spacing and font families.
  */
 const tokens = [
   ...themeTokens(theme),
@@ -86,7 +86,7 @@ const scheme = '@layer base{:root{color-scheme:light dark}[data-theme="light"],:
 const pkg = JSON.parse(local('package.json'))
 const masterPkg = JSON.parse(readFileSync(require.resolve('@master/ui/package.json'), 'utf8'))
 const banner = (what) => `/*! ${pkg.name} ${pkg.version} | ${what} | built on @master/ui ${masterPkg.version} (MIT) */\n`
-const css = `${banner(`${ordered.length} Master UI components with karyl's colors`)}@layer theme, base, defaults, components, utilities;\n${scheme}\n${themeCss}\n${compiled.css}\n`
+const css = `${banner(`${ordered.length} Master UI components with karyl's corners`)}@layer theme, base, defaults, components, utilities;\n${scheme}\n${themeCss}\n${compiled.css}\n`
 const base = banner('the base layer of the Master CSS preset') + readFileSync(require.resolve('@master/css-preset/base.css'), 'utf8')
 
 mkdirSync(new URL('dist/', root), { recursive: true })
