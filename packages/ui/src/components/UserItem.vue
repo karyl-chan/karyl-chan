@@ -1,51 +1,51 @@
 <script setup lang="ts">
 /**
- * UserItem — compact user row (avatar + primary + secondary text +
- * optional trailing content).
+ * UserItem — one user as a Master UI `list-row`: the avatar as `list-media`, the name as `list-title` (with a
+ * `badge` for bots), the subtitle as `list-description`, the `#trailing` slot as `list-end`.
  *
- * Pure presentation: caller passes the data and handles `@click`
- * themselves. Avatar defaults to hover-animation (Discord DM-list
- * convention); pass `avatar-animate="always"` or `"never"` to override.
+ * The row brings its own `list` around it, so rows can be stacked anywhere. `interactive` makes it a button in
+ * a `list-interactive` list (a rounded target that answers the pointer); `active` marks the current one
+ * (`aria-current`), drawn as a raised sheet.
  *
- * Use the `#trailing` slot for timestamps, unread pills, action
- * buttons, or anything that should sit on the right edge of the row.
- * `#sub` overrides the default subtitle slot rendering when you want
- * richer secondary content (chips, status icons, …).
+ * karyl's own part: the avatar animates on hover by default (Discord's DM list); `avatarAnimate` overrides it.
+ * The pointer anywhere on the row animates the avatar, not only over the picture.
  */
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import UserAvatar from './UserAvatar.vue';
 
 const props = withDefaults(defineProps<{
     userId?: string;
     avatarUrl?: string | null;
     name: string;
-    /** Optional secondary line (username, status, last message preview, …). */
+    /** A second line (username, status, the last message). */
     subtitle?: string | null;
-    /** Renders a 'BOT' tag next to the name. */
+    /** Shows a `BOT` badge beside the name. */
     isBot?: boolean;
+    /** Text of the bot badge. */
+    botLabel?: string;
     /** Avatar pixel size. Default 40. */
     avatarSize?: number;
-    /** When to animate the avatar (default `hover`). */
     avatarAnimate?: 'never' | 'hover' | 'always';
-    /** Whether the row is currently selected (e.g. active conversation). */
+    /** The current row (the open conversation). */
     active?: boolean;
-    /** Disables interactions + dims the row. */
+    /** Ignores clicks and dims the row. */
     disabled?: boolean;
-    /** Tag elements as `<button>` for keyboard navigation. Default `<div>`. */
+    /** The row is a button. */
     interactive?: boolean;
 }>(), {
     userId: undefined,
     avatarUrl: null,
     subtitle: null,
     isBot: false,
+    botLabel: 'BOT',
     avatarSize: 40,
     avatarAnimate: 'hover',
     active: false,
     disabled: false,
-    interactive: false,
+    interactive: false
 });
 
-defineEmits<{
+const emit = defineEmits<{
     (e: 'click'): void;
 }>();
 
@@ -54,114 +54,79 @@ defineSlots<{
     trailing?: (props: Record<string, never>) => unknown;
 }>();
 
+const hover = ref(false);
 const tag = computed(() => (props.interactive ? 'button' : 'div'));
+
+function onClick() {
+    if (!props.disabled) emit('click');
+}
 </script>
 
 <template>
-    <component
-        :is="tag"
-        :class="['user-item', { active, disabled, interactive }]"
-        :type="interactive ? 'button' : undefined"
-        :disabled="interactive && disabled ? true : undefined"
-        @click="!disabled && $emit('click')"
-    >
-        <UserAvatar
-            :src="avatarUrl"
-            :name="name"
-            :size="avatarSize"
-            :animate="avatarAnimate"
-        />
-        <div class="text">
-            <div class="row">
-                <span class="name">{{ name }}</span>
-                <span v-if="isBot" class="bot-tag">BOT</span>
-            </div>
-            <div v-if="$slots.sub || subtitle" class="sub">
-                <slot name="sub">{{ subtitle }}</slot>
-            </div>
-        </div>
-        <div v-if="$slots.trailing" class="trailing">
-            <slot name="trailing" />
-        </div>
-    </component>
+    <div :class="['list', 'karyl-user-item', { 'list-interactive': interactive || active }]">
+        <component
+            :is="tag"
+            class="list-row"
+            :type="interactive ? 'button' : undefined"
+            :disabled="interactive && disabled ? true : undefined"
+            :aria-disabled="!interactive && disabled ? 'true' : undefined"
+            :aria-current="active ? 'true' : undefined"
+            :data-user-id="userId"
+            @mouseenter="hover = true"
+            @mouseleave="hover = false"
+            @click="onClick"
+        >
+            <UserAvatar
+                class="list-media"
+                :src="avatarUrl"
+                :name="name"
+                :size="avatarSize"
+                :animate="avatarAnimate"
+                :animated="avatarAnimate === 'hover' ? hover : undefined"
+            />
+            <span class="list-body">
+                <span class="list-title karyl-user-item-title">
+                    <span class="karyl-user-item-name">{{ name }}</span>
+                    <span v-if="isBot" class="badge badge-sm badge-ink">{{ botLabel }}</span>
+                </span>
+                <span v-if="$slots.sub || subtitle" class="list-description">
+                    <slot name="sub">{{ subtitle }}</slot>
+                </span>
+            </span>
+            <span v-if="$slots.trailing" class="list-end karyl-user-item-end">
+                <slot name="trailing" />
+            </span>
+        </component>
+    </div>
 </template>
 
 <style scoped>
-.user-item {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    padding: 0.45rem 0.7rem;
-    border-radius: var(--radius-base);
-    background: transparent;
-    color: var(--text);
+.karyl-user-item .list-row {
     width: 100%;
-    text-align: left;
-    /* button-tag defaults reset */
-    border: none;
-    font: inherit;
 }
-.user-item.interactive {
-    cursor: pointer;
-}
-.user-item.interactive:hover:not(.disabled) {
-    background: var(--bg-surface-hover);
-}
-.user-item.active {
-    background: var(--bg-surface-active);
-}
-.user-item.disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
+.karyl-user-item:not(.list-interactive) .list-row {
+    cursor: default;
 }
 
-.text {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.05rem;
-}
-.row {
+/* The name ends in an ellipsis; the badge beside it stays whole. */
+.karyl-user-item-title {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
-    min-width: 0;
+    gap: var(--spacing-2xs);
 }
-.name {
-    font-weight: 500;
-    font-size: 0.92rem;
-    color: var(--text);
+.karyl-user-item-name {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    min-width: 0;
 }
-.bot-tag {
-    background: var(--accent);
-    color: var(--text-on-accent);
-    font-size: 0.6rem;
-    font-weight: 700;
-    padding: 1px 5px;
-    border-radius: 3px;
-    line-height: 1.2;
-    flex-shrink: 0;
-}
-.sub {
-    color: var(--text-muted);
-    font-size: 0.78rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-width: 0;
+.karyl-user-item-title .badge {
+    flex: none;
 }
 
-.trailing {
-    flex-shrink: 0;
+.karyl-user-item-end {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    color: var(--text-muted);
-    font-size: 0.78rem;
+    gap: var(--spacing-xs);
 }
 </style>

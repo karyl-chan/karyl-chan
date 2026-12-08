@@ -63,7 +63,7 @@ describe('AppTabs', () => {
         wrappers.push(w);
         return w;
     }
-    const tabEls = () => Array.from(document.querySelectorAll<HTMLElement>('.primary-row [role="tab"]'));
+    const tabEls = () => Array.from(document.querySelectorAll<HTMLElement>('.karyl-tabs-primary [role="tab"]'));
 
     it('uses a roving tabindex and wires tabs to the tabpanel', async () => {
         mountTabs();
@@ -141,7 +141,7 @@ describe('AppTabsRouted', () => {
         wrappers.push(w);
         await flushPromises();
 
-        const tabs = Array.from(document.querySelectorAll<HTMLElement>('.primary-row [role="tab"]'));
+        const tabs = Array.from(document.querySelectorAll<HTMLElement>('.karyl-tabs-primary [role="tab"]'));
         expect(tabs.map((t) => t.getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1']);
         const panel = document.querySelector<HTMLElement>('[role="tabpanel"]')!;
         expect(tabs[0].getAttribute('aria-controls')).toBe(panel.id);

@@ -6,6 +6,8 @@ export interface ConfirmOptions {
   confirmLabel?: string;
   confirmVariant?: "primary" | "danger";
   cancelLabel?: string;
+  /** Accessible name of the dialog's close button. */
+  closeLabel?: string;
 }
 
 interface PendingConfirm {

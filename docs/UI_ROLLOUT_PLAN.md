@@ -1,171 +1,133 @@
-# `@karyl-chan/ui` rollout plan
+# `@karyl-chan/ui` 重構計畫：以 Master UI 為基底
 
-Coordinated plan for evolving the shared UI library toward the end-state
-in the agent-ergonomics audit, and rolling each change out across the bot
-frontend and the standalone plugin SPAs without breakage.
+`@karyl-chan/ui` 以 [Master UI](https://github.com/master-co/ui)（`@master/ui`）為基底重寫。
+這份文件取代先前的「layout / provider / field / composite 四層」計畫；那份計畫的 Phase 1–2
+不再進行，其中仍成立的需求已併入下面的元件清單。
 
-> **Why:** the audit found the library is missing its *layout*, *provider*,
-> *field*, and *composite* layers, so those responsibilities leak into every
-> call site, and inconsistent names (`AppTabs` = shell, `AppSelect` = popover,
-> `AppSelectField` = no label chrome) make the natural call the wrong call.
-> This plan lands the layers back in the library, phase by phase.
+## 原則
 
-## Who consumes `@karyl-chan/ui`
+1. **只保留 karyl 的配色。** 顏色 token 換成 karyl 的色值，其餘的形狀、框線、陰影、
+   字級、間距、動效全部沿用 Master UI 的 token 與數值。
+2. **同類型元件以 Master UI 為準。** 按鈕、欄位、對話框、選單等的設計、框線、padding、margin
+   一律照 Master UI 的樣式表，不另寫一份。
+3. **包裝 Master UI 的原生元素與 CSS，不包裝它的 Vue 元件。** Master UI 的
+   `frameworks/vue/*.vue` 不使用。元件直接輸出 Master UI 契約規定的原生標記
+   （`<button class="btn">`、`<dialog class="dialog">`、`popover`），需要的話再掛
+   `@master/ui/behaviors` 的行為腳本（只搬動 ARIA 屬性，與框架無關）。
+4. **只在必要的介面維持輕包裝。** 一個元件保留下來，必須有 karyl 特有的行為：
+   受控的開關狀態、手機改用底部 sheet、Promise 式確認、兩層分頁、URL 同步、
+   Discord 動態頭像等。只是把 props 轉成 class 的元件一律移除，使用端直接寫 Master UI 標記。
+5. **不考慮既有下游。** 重構期間不做相容層、不保留舊名稱。下游在重構完成、新版發布後，
+   自行處理差異再升級。
 
-| Consumer | Repo | Depends via | Current pin |
-|---|---|---|---|
-| bot frontend | `karyl-chan` (this repo) | `workspace:*` | always local `HEAD` |
-| plugin-radio | `plugin-radio` | published npm | `^0.3.0` |
-| plugin-quest-game | `plugin-quest-game` | published npm | `^0.3.0` |
-| plugin-xiangqi | `plugin-xiangqi` | published npm | `^0.1.0` ⚠ badly behind |
-| aktest (artificial-karyl) | `artificial-karyl` | published npm | `^0.3.0` |
+## 套件形狀
 
-**Consequence for coordination:** the bot frontend is in-repo, so a *breaking*
-ui change must migrate the bot in the **same PR** or the bot build breaks. The
-plugins are separate repos pulling a **published** version, so they can only
-migrate *after* a new ui version ships to npm — each plugin then bumps its pin,
-migrates its code, and rebuilds/redeploys on its own cadence.
+| 項目 | 舊 | 新 |
+| --- | --- | --- |
+| 樣式 | `tokens.css`、`reset.css`、`use-drawer.css`、`use-popover.css`（原始碼直接發布） | `ui.css`：建置時由 Master CSS 編譯器產生的純 CSS，含 Master UI 主題、karyl 配色與選定元件的樣式表；`base.css`：Master CSS preset 的 base 層 |
+| 使用端設定 | 匯入四份 CSS | 匯入 `@karyl-chan/ui/base.css` 與 `@karyl-chan/ui/ui.css`；不需要安裝 Master CSS |
+| 圖示 | `@iconify/vue`（`material-symbols:*`，線上 API） | `@master/icons-vue`（內建於打包結果，離線可用） |
+| 定位 | `@popperjs/core` | 原生 `popover` + CSS anchor positioning |
+| 建置 | 無 | `pnpm --filter @karyl-chan/ui build` 產生 `dist/`；`prepack` 自動執行。需要 Node 24（`@master/css-compiler` 的要求） |
 
-## Release mechanics
+### CSS 載入路線
 
-- **release-please** owns versions for `@karyl-chan/ui` (config in
-  `release-please-config.json`, current version in
-  `.release-please-manifest.json`, today `0.3.0`). Conventional-commit types
-  drive the bump; `bump-minor-pre-major: true` means a `feat!` breaking change
-  bumps the **minor** while pre-1.0 (so `0.3.0 → 0.4.0`, not `1.0.0`).
-- On merge to `main`, release-please opens/updates a `chore(ui): release …`
-  PR; merging **that** tags the release and `.github/workflows/release-please.yml`
-  dispatches **`publish-ui.yml`**, which publishes to npm (`publishConfig.access:
-  public`).
-- There is already an **unreleased** `feat(ui)!: AppModal pads body by default`
-  on `main`, so the next ui release is **0.4.0**. Phase 0 below folds into it.
+Master UI 的原始樣式表要靠 Master CSS 編譯器處理（`@theme`、`@mixin`、`@apply`）。
+使用端（bot 前端、各 plugin）都沒有 Master CSS，所以由本套件在建置時編譯成純 CSS 發布，
+做法與 Master UI 自己的 `standalone.css` 相同，只是元件只收需要的那些。
 
-**Versioning rule of thumb (pre-1.0):** additive → patch/minor; anything that
-changes an existing component's contract → `feat(ui)!` (still a minor pre-1.0),
-and every published-version consumer bumps in lockstep. We prefer breaking
-changes + lockstep bumps over compatibility shims (no formal release yet).
+- `ui.css` 收錄的元件定義在 `packages/ui/scripts/build-css.mjs` 的清單。新增元件時加進清單。
+- `ui.css` 會註冊 Master UI 主題的所有 token 與 preset 的 `--spacing-*`、`--font-family-*`，
+  使用端可以在自己的 CSS 直接用 `var(--color-surface-raised)`、`var(--spacing-md)` 等。
+- 使用端可以在自己的模板直接寫 `ui.css` 收錄的 Master UI class（`btn btn-primary`、`badge`、`switch` …）。
+- Master UI 的規則都在 `@layer components.ui`。使用端寫在 `@layer components` 或不在任何 layer 的規則都會蓋過它，不需要 `:deep` 或加長選擇器。
+- `@master/ui` 以確切版本釘選；升級時檢查 playground 的外觀。
 
----
+## 配色
 
-## Phase 0 — Layout layer  ·  DONE (folds into ui 0.4.0)
+`src/theme/karyl.css` 以 Master CSS 的 `@theme` 語法覆寫 Master UI 的顏色 token，色值取自舊的 `tokens.css`：
 
-Shipped on `feat/ui-layout-primitives`: `--space-0..8` scale in `tokens.css`;
-`<Stack>`, `<Cluster>`, `<Spacer>`; `lib/space.ts`. **Additive / non-breaking.**
+| Master UI token | 取自舊 token |
+| --- | --- |
+| `--color-surface-base` / `-tray` / `-raised` / `-inset` / `-floating` | `--bg-page` / `--bg-surface-2` / `--bg-surface` / `--bg-surface-2` / `--bg-surface`（深色用 Discord 的 `#313338`） |
+| `--color-surface-inverse` | `--bg-header` |
+| `--color-surface-scrim` | `--bg-overlay` |
+| `--color-line-divider` / `-strong` | `--border` / `--border-strong`（contour、hair、mark 以同一色相的半透明版本補齊） |
+| `--color-text-strong` / `-body` / `-muted` / `-disabled` | `--text-strong` / `--text` / `--text-muted` / `--text-faint` |
+| `--color-brand` / `-brand-text` | `--accent` / `--accent-text-strong`（深色 `--accent-text`） |
+| `--color-focus` | `--accent` |
+| `--color-danger` / `-success` / `-warning` / `-info` | `--danger` / 舊 success 色系 / 舊 warn 色系 / `--link` |
 
-This alone dissolves the largest class of hand-written code (215 hand-rolled
-flex-columns / 199 manual margins across 97 files) and **fixes the AppTabs
-"flush" seed bug** without touching AppTabs: a view wraps its column in
-`<Stack>` and the gap is owned by the layout, so `AppTabs`' `flex:1` is inert
-in an unconstrained stack.
+Master UI 的介面是單色的：主要按鈕（`btn-primary`）、開關、勾選、進度條都用墨色
+（`--color-surface-inverse`），品牌色只用在 `btn-brand` 這類「一個畫面一次」的位置。
+karyl 的藍紫色因此出現在品牌按鈕、焦點框、品牌文字；這是 Master UI 的設計，照原則 2 沿用。
 
-### Adoption (all optional / incremental — nothing breaks if deferred)
+深淺色切換沿用 `data-theme="light|dark"` 與 `useColorScheme()`。
 
-**Bot frontend** (`workspace:*`, gets it immediately):
-- Replace hand-rolled `display:flex;flex-direction:column;gap:…` scoped blocks
-  with `<Stack gap>` opportunistically (71 candidate `.vue` files — do it as
-  files are touched, not in one sweep).
-- Replace `margin-left:auto` push-to-end with `<Spacer/>` inside a `<Cluster>`.
+## 元件清單
 
-**Plugins** (after 0.4.0 publishes): bump `@karyl-chan/ui` to `^0.4.0`, then:
-- **plugin-radio** — wrap `ManageView` / `PersonalView` page bodies in
-  `<Stack gap="4">` and **delete** the `.manage-tabs` / `.personal-tabs`
-  `flex:0 0 auto` + `margin` overrides (and the `keep in sync` CSS note). This
-  is the concrete fix for the `PersonalView` voice-card↔tabs flush that seeded
-  the whole audit.
-- **plugin-quest-game** — same treatment for `ManageView`'s `.tabs-row`
-  (a `<Cluster>` with the tab strip + refresh button, then `<Stack>` below).
-- **plugin-xiangqi** — bump `^0.1.0 → ^0.4.0` first (3 minors behind; do a
-  smoke pass of every screen), then adopt as above where relevant.
+### 移除，改寫成 Master UI 標記
 
-**Checklist**
-- [ ] Merge `feat/ui-layout-primitives` → release-please cuts ui 0.4.0 → publish.
-- [ ] bot frontend: adopt `<Stack>`/`<Spacer>` as files are touched.
-- [ ] radio / quest / xiangqi: bump pin to `^0.4.0`; wrap tab pages in `<Stack>`; drop tab overrides; rebuild + redeploy.
-- [ ] Add a `<Stack>`/`<Cluster>`/`<Spacer>` section to `plugin-example`'s `ShowcaseView` so the primitives are discoverable.
+| 舊元件 | 改寫成 |
+| --- | --- |
+| `AppButton` | `<button class="btn">`；`variant`：primary → `btn-primary`、secondary → `btn`、ghost → `btn-quiet`、danger → `btn-primary btn-danger`；`size` → `btn-sm` / `btn-lg`；`loading` → `aria-busy="true"`；`block` → 使用端自己的寬度 |
+| `AppBadge` | `<span class="badge">`；`tone` → `badge-info` / `-success` / `-warning` / `-danger`；`variant` outline → `badge-outline`、solid → `badge-ink`；`size="sm"` → `badge-sm` |
+| `AppToggle` | `<input type="checkbox" role="switch" class="switch">`；`size="sm"` → `switch-sm` |
+| `AppProgress` | `<progress class="progress">`；`size="sm"` → `progress-sm` |
+| `AppMenuItem` | `<button class="menu-item" role="menuitem">`；`danger` → `menu-item-danger` |
+| `AppSelect` | `AppPopover` 加 `same-width` |
+| `reset.css` 的 `.btn-ghost` | `btn btn-quiet` |
 
----
+### 保留的輕包裝
 
-## Phase 1 — Provider, field, and composite layers  ·  PLANNED
+| 元件 | Master UI 基底 | 保留的 karyl 行為 |
+| --- | --- | --- |
+| `Stack` / `Cluster` / `Spacer` | Master CSS preset 的 `--spacing-*` | 由版面元件管理間距；`gap` 改吃 Master 的間距名稱（`3xs`…`5xl`） |
+| `AppModal` | `<dialog class="dialog">`；手機用 `dialog-sheet` | `visible` / `@close` 受控介面、`closeOnBackdrop`、`closeOnEscape`、`header` / `footer` slot、`size`（`sm` / `md` / `lg`） |
+| `AppConfirmDialog`、`GlobalConfirmDialog`、`useConfirm` | `dialog dialog-sm` | Promise 式確認、`loading` / `error` / `progress`、載入中不可關閉 |
+| `AppPopover` | `<div popover class="popover">` + anchor positioning | `v-model:open`、外部 `referenceEl`（元素或虛擬點）、`placement`、`sameWidth`、`closeOnContentClick`；手機改 `dialog-sheet` |
+| `AppMenu` | `<div popover class="menu">` + `menu` 行為 | trigger slot、鍵盤操作（行為提供）、點選後關閉；手機改 `dialog-sheet` |
+| `AppSelectField` | 原生 `<select class="select">`；`filter` 時用 `combobox` + `listbox` 行為；手機上 `filter` 改成按鈕開 `dialog-sheet`，內部是 command palette 的搜尋列 + `listbox`（`command` 行為） | 泛型值（數字、null）、分組、`filter`、手機 drawer（`drawerTitle`、`filterPlaceholder`） |
+| `AppTextField` / `AppTextArea` | `field` + `input` | `v-model` 修飾子、label / hint / error 的 ID 連結（hint、error 不再包在 `<label>` 內） |
+| `AppTabs` / `AppTabsRouted` | `tabs`（primary）、`segmented`（pill）、直向 `tabs`（sidebar 子分頁）；手機改原生 `select` | 兩層分頁、鍵盤操作、`AppTabsRouted` 的 URL 同步 |
+| `AppToast` + `useToastStore` | `toast-region` + `toast` + `toast` 行為 | store API、常駐通知只能按鈕關閉；新通知把 region 重新推到 top layer 頂端，蓋在 modal 之上，Esc 由行為轉交給下面的 modal |
+| `AppItemCard` | `card` | 左側色條、受控展開、`leading` / `title` / `trailing` slot |
+| `UserAvatar` / `UserCard` / `UserItem` | `avatar` / `card` / `list-row` | Discord 動態頭像與橫幅的切換 |
+| `UnreadPill` | `badge badge-sm badge-pill badge-ink`，底色換成 danger | 99+ 上限 |
+| `Draggable` | 無樣式 | 拖曳與邊界吸附 |
 
-The high-value contract fixes. Each is a `feat(ui)!` (breaking) → ships in one
-ui minor (**0.5.0**), then every published consumer bumps + migrates in lockstep.
+### Composables
 
-### 1a. Provider layer — kill the silent-mount footguns
-- Add **`<AppProvider>`** that mounts the toast host **and** the global confirm
-  host together; document it as the one required mount in `main.ts`.
-- Move the ergonomic **`useToast()`** wrapper (`ok/info/success/warn/error`,
-  **no** error-default) into the library and map kinds to the existing
-  `--success-*` / `--warn-*` tokens.
-- Make **`confirm()`** accept an async `onConfirm` and surface
-  `loading`/`error` in the global dialog; `console.warn` + resolve `false`
-  when no host is mounted (never hang).
-- **Migration:** delete the byte-identical `use-toast.ts` re-wrappers in
-  plugin-radio and plugin-quest-game; replace two mandatory mounts with one
-  `<AppProvider>`; point confirms at the sugar.
+- **保留**：`useAppShell`、`useBreakpoint`、`useColorScheme`、`useConfirm`、`useEscapeStack`、`useFileDrop`、`useLongPress`、`useShiftKey`、`useToastStore`。
+  `useEscapeStack` 只給不在 top layer 的自製 overlay；有 modal dialog 或 `auto` popover 開著時它不攔 Esc，交給瀏覽器。
+- **移除**：`useDrawer`、`usePopover`、`useClickOutsideStack`、`useScrollLock`、`lib/focus.ts`。原生 `<dialog>` 與 `popover` 已負責頂層、焦點鎖定、Escape 與點外關閉。
+- `createVirtualElement` / `createVirtualElementFromEvent` 保留，供 `AppPopover` 的虛擬錨點使用。
 
-### 1b. Field layer — one labeled-control vocabulary
-- Extract an internal **`AppField`** (label / hint / error / `fullWidth`)
-  and compose it in `AppTextField`, `AppTextArea`, **and** `AppSelectField`
-  so `<AppSelectField label=… :options=… v-model=…/>` matches its text twin.
-- Rename **`AppSelect` → `AppDropdown`** (it's a popover menu, not a value
-  picker); keep a deprecated `AppSelect` alias for one minor.
-- Add **`AppToggleField`** (bare `AppToggle` + label/description row).
-- Fix `AppTextField.fullWidth` → also set `width:100%` (or rename `spanRow`).
-- **Migration:** delete the 6 hand-rolled `<label class="field"><span>…</span>`
-  wrappers around `AppSelectField` in the bot's guild/behavior modals; adopt
-  `AppToggleField` in the settings rows.
+## 瀏覽器基準
 
-### 1c. `AppModal` actions footer
-- Add a pinned (non-scrolling) `#footer` slot + a standard actions convention
-  (promote the bar already baked into `AppConfirmDialog`).
-- **Migration:** replace the ~10 hand-rolled `.actions` footers across bot
-  modals + `plugin-radio/EditPlaylistModal` + `plugin-quest-game/ArtCropModal`.
+Master UI 需要 `light-dark()`、`oklch()`、`@layer`、CSS 巢狀、`:has()`、`popover`、`<dialog>`
+（約 2024 年中以後的瀏覽器）。anchor positioning、`base-select`、`@starting-style`
+是漸進增強：不支援時 popover 置中、下拉選單用平台原生清單、沒有進出場動畫。
 
-### 1d. `AppTabs` split — finish the seed fix
-- Split into **`AppTabs`** (pure nav bar — no `flex:1`, no panel, no outer
-  margin) and **`AppTabLayout`** / `AppTabLayoutRouted` (the current
-  nav + slotted `<slot>` panel + fill/scroll shell).
-- Bridge: `AppTabs` used *with* slotted content keeps rendering the shell +
-  a one-time `console.warn` pointing at `AppTabLayout`, so nothing breaks the
-  instant this ships.
-- **Migration:** bot's ~5 slotted `AppTabs`/`AppTabsRouted` pages →
-  `AppTabLayout`/`AppTabLayoutRouted`; plugins already use it as a bare bar,
-  so they just drop the leftover overrides.
+## 進行方式
 
-**Lockstep order for Phase 1:** land 1a–1d on `main` (bot migrated in the same
-PR) → release ui 0.5.0 → each plugin bumps `^0.5.0`, migrates, redeploys.
+1. **重寫**（本分支）：建置、配色、元件、測試、playground（`packages/ui/playground`，`pnpm --filter @karyl-chan/ui dev`）。
+2. **隔離下游**（獨立的 `chore` PR，先合併）：bot 前端與 plugin-example 原本用 `workspace:*`，改釘 npm 上的
+   `@karyl-chan/ui@0.5.0`，重構不會讓它們的建置壞掉；它們之後自行遷移時再改回 `workspace:*`。
+   拆開是為了讓重寫的 PR 不動到 `packages/bot`，release-please 才不會多開一個 bot 版本。
+3. **發布**：release-please 依 `feat(ui)` 開出 0.6.0 的 release PR，由 owner 合併後發布。
+4. **下游自行升級**：bot 前端、plugin-example、plugin-radio、plugin-xiangqi、plugin-quest-game、
+   aktest，以及工作區外的使用端，各自照上面的對照表遷移。
 
----
+### 下游遷移時要注意
 
-## Phase 2 — Consistency polish  ·  PLANNED
-
-Small, independent, mostly one-component changes once the layers exist. Batch
-into **ui 0.6.0**.
-
-- `AppMenuItem`: add an `icon?: string` prop (siblings have one; the phantom
-  prop currently renders nothing — even in the ShowcaseView demo).
-- `AppMenu`: ship a built-in icon-button trigger for the overflow-menu case.
-- `AppPopover`: make `referenceEl` mode own a working outside-dismiss; anchor
-  the trigger to a real wrapper instead of `display:contents`.
-- `Draggable`: add `v-model:position` (emit `{x,y}` on settle) so layouts can
-  be seeded/persisted.
-- `UserCard`: make `name` optional (allow loading/error without it); render
-  `error` as a standalone state.
-- `UserItem`: emit the native click event; use a focusable non-`<button>`
-  container so the `#trailing` action buttons stay valid HTML.
-- `AppButton`: add an `ariaLabel` prop to match `AppToggle`.
-- Move `--unread-accent` from the bot's global CSS into `tokens.css`.
-
----
-
-## Cross-cutting notes
-
-- **Deprecation style:** for renames (`AppSelect`→`AppDropdown`) and the
-  `AppTabs` split, ship the new API + keep the old one working for **one**
-  minor with a `console.warn`, then remove in the following minor. This keeps
-  each plugin's bump low-risk without a permanent compat shim.
-- **Plugin bump discipline:** whenever a plugin bumps `@karyl-chan/ui`, run its
-  build + a screen smoke pass before redeploy; the plugins are independently
-  deployed Docker services.
-- **xiangqi is the tail risk:** it sits on `^0.1.0`. Bring it to current on its
-  own PR (expect the most drift) before layering Phase 1/2 changes on top.
+- 匯入改成 `@karyl-chan/ui/base.css` + `@karyl-chan/ui/ui.css`，刪掉舊的四份 CSS。
+- 舊 token（`--bg-surface`、`--text-muted`、`--border`、`--accent`、`--radius-*`、`--space-*` …）全部移除，改用 Master UI 的 token。
+- 直接改 ui 內部 class 的地方會失效：plugin-radio 的 `.app-btn--loading`、`.app-item-card__chevron`；
+  bot 的 `:deep(.app-toggle)`、`:deep(.app-badge)`、`.mono :deep(input)`；aktest 的 `.closest(".app-popover-content")`。
+- `AppModal` 的 `width`、`padding` props 移除，改用 `size` 與 Master UI 的 dialog 版面。
+- `icon` props（AppButton、AppBadge、AppMenuItem）隨元件移除；圖示改用 `@master/icons-vue`，加上 `class="icon"`。
+- `AppTextField` 的 `muted`、`fullWidth` props 移除；`class` / `style` 落在外層 `field`，其餘屬性落在 `input`。
+- `AppTabs` 新增 `variant`（`underline` 預設、`pill`）與 `label` / `subLabel`（tablist 的無障礙名稱）。
+- `UserCard` / `UserItem` 的 BOT 標籤可用 `botLabel` 換字；`UserItem` 的 `active` 以 `aria-current` 表示。
+- `Stack` / `Cluster` 的 `gap` 改用 Master 的 spacing 級距（`2xs`…`5xl`），舊的數字級距失效。

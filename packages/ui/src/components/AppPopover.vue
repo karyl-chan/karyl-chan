@@ -1,64 +1,48 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { useBreakpoint } from '../composables/use-breakpoint';
-import { usePopover, type Placement, type VirtualElement } from '../composables/use-popover';
-import { useDrawer, type DrawerPlacement } from '../composables/use-drawer';
+import { useAnchoredPopover, useTriggerPress } from '../composables/use-anchored-popover';
+import type { Placement, VirtualElement } from '../lib/anchor';
+import AppModal from './AppModal.vue';
 
 /**
- * Viewport-aware popover:
- * - Desktop → popover anchored to the trigger via usePopover.
- * - Mobile  → bottom drawer via useDrawer. Backdrop + panel z-index
- *   raised to 2000/2001 so a popover opened from inside the mobile
- *   hamburger nav (which sits at 1001) still renders on top.
+ * AppPopover — a Master UI `popover` (a native `popover` element) with a controlled open state.
+ *
+ * - Desktop: the popover sheet, anchored to its trigger with CSS anchor positioning.
+ * - Phone-sized viewport: the same content in a sheet that rises from the bottom (AppModal's sheet).
  *
  * Two ways to wire the trigger:
- *   1. `#trigger` slot — the slot is wrapped in a `display: contents`
- *      span so the wrapper doesn't affect the caller's layout. Clicks
- *      anywhere on the wrapped content toggle open/close.
- *   2. `referenceEl` prop — for cases where the trigger can't live
- *      inside this component (e.g., per-row react buttons in a list
- *      that share a single popover instance). No click wiring; the
- *      caller drives open state directly. Accepts either a real
- *      HTMLElement or a Popper `VirtualElement` (`{ getBoundingClientRect,
- *      contextElement? }`, e.g. from `createVirtualElement(x, y)`) to
- *      anchor at a point / text selection / canvas coordinate. Passing a
- *      new object repositions an open popover; if you mutate the same
- *      virtual element in place, call the exposed `update()` instead.
+ *   1. `#trigger` slot — wrapped in a `display: contents` span, so it sits in the caller's layout as is;
+ *      a click anywhere on it toggles the popover, and its first element is the anchor.
+ *   2. `referenceEl` — an element elsewhere, or a point (`createVirtualElement(x, y)`), for one popover
+ *      shared by many rows or opened at a text selection. No click wiring; the caller drives `open`.
+ *      After mutating a virtual element in place, call the exposed `update()`.
  *
- * If both are provided, `referenceEl` wins.
+ * Open state is `v-model:open`; unbound, the component keeps it.
  *
- * Open state is `v-model:open`; if the caller doesn't bind, the
- * component manages it internally. (`open` defaults to `undefined`, not
- * `false` — Vue would otherwise cast the absent boolean prop to `false`
- * and pin an unbound popover shut.)
+ * `closeOnClickOutside` makes it an `auto` popover: the browser closes it on a press outside and on Escape.
+ * Without it the popover is `manual`, and only Escape (unless `closeOnEscape` is false) or the owner closes it.
  */
+defineOptions({ inheritAttrs: false });
+
 const props = withDefaults(defineProps<{
-    /**
-     * External anchor. Overrides the #trigger slot if set. Either a real
-     * element or a Popper VirtualElement (point / range anchor).
-     */
     referenceEl?: HTMLElement | VirtualElement | null;
-    /** Controlled open state; two-way via v-model:open. Optional. */
     open?: boolean;
     placement?: Placement;
-    offset?: [number, number];
-    drawerPlacement?: DrawerPlacement;
-    /** Optional heading rendered at the top of the mobile drawer. */
+    /** Heading of the sheet on a phone. */
     drawerTitle?: string;
     closeOnClickOutside?: boolean;
     closeOnEscape?: boolean;
-    /** Close after any click inside the content (menu items etc). */
+    /** Close after any click inside the content (lists of choices). */
     closeOnContentClick?: boolean;
-    /** Make the desktop popover match the trigger's width. */
+    /** At least as wide as the trigger. */
     sameWidth?: boolean;
 }>(), {
     referenceEl: null,
-    // Explicit `undefined` default stops Vue's boolean casting (absent
-    // boolean prop → false), which made uncontrolled mode never open.
+    // `undefined`, not Vue's boolean-cast `false`, so an unbound popover keeps its own state.
     open: undefined,
     placement: 'bottom-start',
-    offset: () => [0, 8],
-    drawerPlacement: 'bottom',
+    drawerTitle: '',
     closeOnClickOutside: true,
     closeOnEscape: true,
     closeOnContentClick: false,
@@ -74,224 +58,83 @@ const { isMobile } = useBreakpoint();
 const internalOpen = ref(false);
 const isOpen = computed<boolean>({
     get: () => props.open ?? internalOpen.value,
-    set: (v) => {
-        internalOpen.value = v;
-        emit('update:open', v);
+    set: (value) => {
+        if (value === isOpen.value) return;
+        internalOpen.value = value;
+        emit('update:open', value);
     }
 });
-
-const triggerWrapRef = ref<HTMLElement | null>(null);
-const contentEl = ref<HTMLElement | null>(null);
-
-// Resolve the popover's anchor: caller's external prop wins; otherwise
-// take the first real child of the slot wrapper. The wrapper itself uses
-// display: contents, which means its getBoundingClientRect is unreliable
-// (some browsers return zero) — reading firstElementChild gives Popper
-// a real laid-out element to position against.
-//
-// Named `anchorRef` so it doesn't shadow the `referenceEl` prop in the
-// template: `v-if="!referenceEl"` reads the prop, not this computed,
-// which avoids a mount → unmount loop when the slot wrapper's presence
-// feeds back into its own v-if condition.
-const anchorRef = computed<HTMLElement | VirtualElement | null>(() => {
-    if (props.referenceEl) return props.referenceEl;
-    const wrap = triggerWrapRef.value;
-    if (!wrap) return null;
-    return (wrap.firstElementChild as HTMLElement | null) ?? wrap;
+const desktopOpen = computed<boolean>({
+    get: () => !isMobile.value && isOpen.value,
+    set: (value) => { if (!isMobile.value) isOpen.value = value; }
 });
 
-// Visibility is purely derived: desktop popover shows iff we're open
-// AND on a wide enough viewport (mobile switches to the drawer branch
-// below). Keeping this a computed — rather than a ref with three sync
-// watchers — means there's exactly one source of truth (`isOpen`) and
-// `usePopover` just reflects it.
-const popoverVisible = computed(() => !isMobile.value && isOpen.value);
-const drawerVisible = computed(() => isMobile.value && isOpen.value);
+const triggerWrap = ref<HTMLElement | null>(null);
+const popoverEl = ref<HTMLElement | null>(null);
 
-const { update } = usePopover(anchorRef, contentEl, {
-    placement: props.placement,
-    trigger: 'manual',
-    offset: props.offset,
-    teleportTo: 'body',
-    visible: popoverVisible,
-    closeOnClickOutside: props.closeOnClickOutside,
-    closeOnEscape: props.closeOnEscape,
-    closeOnContentClick: props.closeOnContentClick,
-    sameWidth: props.sameWidth,
-    // Surface self-close (click-outside / Escape / content click) back
-    // onto `isOpen` so the caller's v-model observes it. We only flip
-    // when `popoverVisible` is still truthy — the false branch means
-    // we're already mid-close (caller set open=false, or a mobile
-    // switch recomputed popoverVisible), and re-emitting would be
-    // redundant at best and a cycle at worst.
-    onHide: () => {
-        if (popoverVisible.value) isOpen.value = false;
-    }
+const { onToggle, onKeydown, update } = useAnchoredPopover({
+    popover: popoverEl,
+    anchor: () => props.referenceEl ?? (triggerWrap.value?.firstElementChild as HTMLElement | null) ?? null,
+    open: desktopOpen,
+    placement: () => props.placement,
+    sameWidth: () => props.sameWidth,
+    closeOnEscape: () => props.closeOnEscape
 });
+const trigger = useTriggerPress(isOpen);
 
-const { placement: drawerPlace, backdropClass, panelClass, backdropTransition, panelTransition } = useDrawer({
-    visible: drawerVisible,
-    placement: props.drawerPlacement,
-    closeOnEscape: props.closeOnEscape,
-    onClose: () => { isOpen.value = false; }
-});
-
-function toggle() { isOpen.value = !isOpen.value; }
 function open() { isOpen.value = true; }
 function close() { isOpen.value = false; }
+function toggle() { isOpen.value = !isOpen.value; }
 
-// Viewport-breakpoint flip while a popover is open: usePopover's hide()
-// runs an async leave animation, so the desktop content keeps painting
-// for ~150ms while the mobile drawer is already up — both surfaces
-// visible in the same frame. Cut the leave short by zeroing the inline
-// style usePopover manages, so only the drawer is on screen.
-watch(isMobile, (mobile) => {
-    if (mobile && contentEl.value) {
-        contentEl.value.style.display = 'none';
-        contentEl.value.removeAttribute('data-show');
-    }
-});
 function onContentClick() {
     if (props.closeOnContentClick) close();
 }
 
-defineExpose({
-    open,
-    close,
-    toggle,
-    /** Recompute the desktop popover position (e.g. after mutating a
-     *  VirtualElement anchor in place). No-op while closed / on mobile. */
-    update
-});
+defineExpose({ open, close, toggle, update });
 </script>
 
 <template>
-    <!-- Trigger wrapper. display: contents makes the span layout-invisible
-         so the slot children sit directly in the caller's flex/grid flow.
-         The span still exists in the event tree, so a click anywhere inside
-         bubbles up and toggles the popover. Suppressed entirely when the
-         caller supplies an external `referenceEl`. -->
     <span
         v-if="!referenceEl"
-        ref="triggerWrapRef"
-        class="app-popover-trigger"
-        @click="toggle"
+        ref="triggerWrap"
+        class="karyl-popover-trigger"
+        @pointerdown="trigger.onPointerdown"
+        @click="trigger.onClick"
     >
         <slot name="trigger" :is-open="isOpen" :toggle="toggle" :open="open" :close="close" />
     </span>
 
-    <!-- Desktop popover content. Always rendered so usePopover can bind on
-         mount; visibility gated by popoverVisible. -->
-    <div
-        ref="contentEl"
-        class="app-popover-content app-popover-content--hidden"
+    <Teleport to="body">
+        <div
+            v-if="!isMobile"
+            ref="popoverEl"
+            :popover="closeOnClickOutside ? 'auto' : 'manual'"
+            class="popover"
+            v-bind="$attrs"
+            @toggle="onToggle"
+            @keydown="onKeydown"
+            @click="onContentClick"
+        >
+            <slot :close="close" :is-open="isOpen" />
+        </div>
+    </Teleport>
+
+    <AppModal
+        v-if="isMobile"
+        :visible="isOpen"
+        :title="drawerTitle"
+        :aria-label="drawerTitle ? undefined : ($attrs['aria-label'] as string | undefined)"
+        :close-on-backdrop="closeOnClickOutside"
+        :close-on-escape="closeOnEscape"
+        @close="close"
         @click="onContentClick"
     >
         <slot :close="close" :is-open="isOpen" />
-    </div>
-
-    <!-- Mobile drawer. -->
-    <Teleport v-if="isMobile" to="body">
-        <Transition :name="backdropTransition">
-            <div
-                v-if="drawerVisible"
-                :class="[backdropClass, 'app-popover-drawer-backdrop']"
-                :style="{ zIndex: 2000 }"
-                @click="close"
-            />
-        </Transition>
-        <Transition :name="panelTransition">
-            <div
-                v-if="drawerVisible"
-                :class="[panelClass, 'app-popover-drawer-panel']"
-                :data-placement="drawerPlace"
-                :style="{ zIndex: 2001 }"
-                role="dialog"
-                aria-modal="true"
-                @click="onContentClick"
-            >
-                <header v-if="drawerTitle" class="app-popover-drawer-title">{{ drawerTitle }}</header>
-                <div class="app-popover-drawer-body">
-                    <slot :close="close" :is-open="isOpen" />
-                </div>
-            </div>
-        </Transition>
-    </Teleport>
+    </AppModal>
 </template>
 
 <style scoped>
-.app-popover-trigger {
+.karyl-popover-trigger {
     display: contents;
-}
-.app-popover-content {
-    /* Above AppModal's backdrop (1500) — popovers opened from inside a
-       modal (e.g. the forward picker's destination AppSelect) need to
-       float above the modal's surface, not behind it. The mobile drawer
-       branch below already sits at 2000/2001 for the same reason. */
-    z-index: 1600;
-}
-/* .app-popover-content--hidden no longer sets display:none — visibility is
-   managed exclusively via inline style by use-popover (see use-popover.ts).
-   Keeping the class for semantic HTML only. */
-.app-popover-drawer-panel {
-    max-height: 70vh;
-    background: var(--bg-surface);
-    border-top: 1px solid var(--border);
-    border-radius: 12px 12px 0 0;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
-/* Drag-handle visual cue at the screen-touching edge — mirrors AppModal's
-   bottom drawer so picker/menu drawers feel consistent with the rest of
-   the mobile chrome. Only emitted for top/bottom placements; side
-   drawers don't carry a handle. */
-.app-popover-drawer-panel[data-placement="bottom"]::before,
-.app-popover-drawer-panel[data-placement="top"]::after {
-    content: '';
-    display: block;
-    width: 36px;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--text-muted);
-    opacity: 0.35;
-    flex-shrink: 0;
-}
-.app-popover-drawer-panel[data-placement="bottom"]::before {
-    margin: 0.4rem auto 0;
-}
-.app-popover-drawer-panel[data-placement="top"] {
-    border-top: none;
-    border-bottom: 1px solid var(--border);
-    border-radius: 0 0 12px 12px;
-}
-.app-popover-drawer-panel[data-placement="top"]::after {
-    margin: 0 auto 0.4rem;
-}
-.app-popover-drawer-panel[data-placement="left"],
-.app-popover-drawer-panel[data-placement="right"] {
-    max-height: 100vh;
-    border-top: none;
-    border-radius: 0;
-    max-width: 85vw;
-    width: 360px;
-}
-.app-popover-drawer-title {
-    padding: 0.75rem 1rem;
-    font-weight: 600;
-    font-size: 0.95rem;
-    color: var(--text-strong);
-    border-bottom: 1px solid var(--border);
-    flex-shrink: 0;
-}
-.app-popover-drawer-body {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    /* Belt-and-braces: fixed-width content (e.g., MediaPicker's 420px
-       picker) shouldn't ever force horizontal overflow past the drawer
-       edge. Drawer panel already has overflow: hidden but body is the
-       scrolling region. */
-    overflow-x: hidden;
 }
 </style>

@@ -8,12 +8,12 @@ import { ref, watch } from 'vue';
  *   - `dark`   — force dark tokens, regardless of system.
  *   - `system` — follow `prefers-color-scheme` (the default).
  *
- * Wired up via a `data-theme` attribute on `<html>`. The token sheet
- * (`tokens.css`) reads that attribute alongside the `prefers-color-scheme`
- * media query, so:
- *   - no attribute → media query decides
- *   - `light` → light tokens win, even under system dark
- *   - `dark` → dark tokens win, even under system light
+ * Wired up via a `data-theme` attribute on `<html>`. `ui.css` sets
+ * `color-scheme` from that attribute, and every colour token is a
+ * `light-dark()` pair, so:
+ *   - no attribute → `prefers-color-scheme` decides
+ *   - `light` → light colours, even under system dark
+ *   - `dark` → dark colours, even under system light
  *
  * Persisted to localStorage so the choice survives reloads. Storage is a
  * best-effort side channel — failures (privacy mode, quota, SSR) are

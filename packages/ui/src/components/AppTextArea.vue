@@ -1,35 +1,42 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue';
+import { computed, useAttrs, useId } from 'vue';
 
 /**
- * Multi-line counterpart to AppTextField — same label / hint / error
- * chrome, but renders a vertically-resizable `<textarea>` and accepts
- * a `rows` minimum.
+ * AppTextArea — the multi-line twin of AppTextField, on Master UI's `field` + `input`.
+ *
+ * The textarea grows with its content from `rows` lines up to `maxRows`, then scrolls (`input-auto`; where
+ * `field-sizing` is unsupported it keeps `rows` lines and its resize handle). Label, hint, error and the
+ * attribute split work as in AppTextField.
  */
+defineOptions({ inheritAttrs: false });
 
 const props = withDefaults(defineProps<{
     modelValue: string;
     label?: string;
+    hideLabel?: boolean;
     hint?: string;
     error?: string;
     placeholder?: string;
     disabled?: boolean;
     readonly?: boolean;
+    /** Lines it starts at. */
     rows?: number;
+    /** Lines it grows to before it scrolls. */
+    maxRows?: number;
     maxlength?: number;
-    fullWidth?: boolean;
     name?: string;
     autofocus?: boolean;
     required?: boolean;
 }>(), {
     label: '',
+    hideLabel: false,
     hint: '',
     error: '',
     placeholder: '',
     disabled: false,
     readonly: false,
     rows: 3,
-    fullWidth: false,
+    maxRows: 12,
     name: '',
     autofocus: false,
     required: false
@@ -41,26 +48,28 @@ const emit = defineEmits<{
     (e: 'focus', ev: FocusEvent): void;
 }>();
 
-const fieldId = useId();
+const attrs = useAttrs();
+const fieldAttrs = computed(() => ({ class: attrs.class, style: attrs.style }));
+const inputAttrs = computed(() => {
+    const { class: _class, style: _style, ...rest } = attrs;
+    return rest;
+});
 
-function onInput(e: Event): void {
-    const target = e.target as HTMLTextAreaElement;
-    emit('update:modelValue', target.value);
-}
-
-const rootClass = computed(() => ({
-    'app-field': true,
-    'app-field--full': props.fullWidth,
-    'app-field--error': !!props.error
-}));
+const id = useId();
+const hintId = `${id}-hint`;
+const errorId = `${id}-error`;
+const describedBy = computed(() => [props.hint && hintId, props.error && errorId].filter(Boolean).join(' ') || undefined);
+const showLabel = computed(() => !!props.label && !props.hideLabel);
+const rowStyle = computed(() => ({ '--input-rows': String(props.rows), '--input-max-rows': String(props.maxRows) }));
 </script>
 
 <template>
-    <label :class="rootClass" :for="fieldId">
-        <span v-if="label" class="app-field__label">{{ label }}</span>
+    <div class="field" v-bind="fieldAttrs">
+        <label v-if="showLabel" :for="id">{{ label }}</label>
         <textarea
-            :id="fieldId"
-            class="app-field__input app-field__input--textarea"
+            :id="id"
+            class="input input-auto"
+            :style="rowStyle"
             :value="modelValue"
             :placeholder="placeholder"
             :disabled="disabled"
@@ -70,65 +79,15 @@ const rootClass = computed(() => ({
             :name="name || undefined"
             :autofocus="autofocus"
             :required="required"
-            @input="onInput"
+            :aria-label="label && hideLabel ? label : undefined"
+            :aria-describedby="describedBy"
+            :aria-invalid="error ? 'true' : undefined"
+            v-bind="inputAttrs"
+            @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
             @blur="emit('blur', $event)"
             @focus="emit('focus', $event)"
         ></textarea>
-        <p v-if="error" class="app-field__error">{{ error }}</p>
-        <p v-else-if="hint" class="app-field__hint">{{ hint }}</p>
-    </label>
+        <p v-if="hint" :id="hintId" class="field-hint">{{ hint }}</p>
+        <p v-if="error" :id="errorId" class="field-error" role="alert">{{ error }}</p>
+    </div>
 </template>
-
-<style scoped>
-.app-field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    min-width: 0;
-}
-.app-field--full {
-    grid-column: 1 / -1;
-}
-.app-field__label {
-    font-size: 0.75rem;
-    color: var(--text-muted);
-    font-weight: 600;
-}
-.app-field__input {
-    padding: 0.45rem 0.6rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--bg-surface);
-    color: var(--text);
-    font: inherit;
-    width: 100%;
-    box-sizing: border-box;
-}
-.app-field__input--textarea {
-    resize: vertical;
-    min-height: 2.5rem;
-    font-family: inherit;
-}
-.app-field__input:focus {
-    outline: none;
-    border-color: var(--accent);
-}
-.app-field__input:disabled {
-    background: var(--bg-page);
-    cursor: not-allowed;
-    opacity: 0.7;
-}
-.app-field__hint {
-    margin: 0;
-    font-size: 0.72rem;
-    color: var(--text-faint, var(--text-muted));
-}
-.app-field__error {
-    margin: 0;
-    font-size: 0.75rem;
-    color: var(--danger);
-}
-.app-field--error .app-field__input {
-    border-color: var(--danger);
-}
-</style>
