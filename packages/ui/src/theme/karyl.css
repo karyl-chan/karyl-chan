@@ -1,22 +1,38 @@
 /*
  * karyl-chan's theme on Master UI.
  *
- * Colors are Master UI's own (Moonstone / Obsidian, indigo brand). The one change is shape: corners are less
- * round than Master UI's. Every component draws its corner as its radius times --corner-scale, and a holder's
- * radius is its content's plus the inset divided by the scale, so lowering the scale tightens every corner
- * together and nested corners still line up. Pills (999px) stay pills.
+ * Surfaces, lines, grays, text inks, focus and shadows stay Master UI's (Moonstone / Obsidian): they carry the
+ * finish. karyl keeps its own loud colors: the brand (Discord blurple) and the status colors, from the palette
+ * @karyl-chan/ui used before it moved to Master UI.
+ *
+ * Corners are tighter than Master UI's. Every component draws its corner as its radius times --corner-scale,
+ * and a holder's radius is its content's plus the inset divided by the scale, so lowering the scale tightens
+ * every corner together and nested corners still line up. Pills (999px) stay pills.
  *
  * Written in Master CSS syntax and compiled with the library by scripts/build-css.mjs, after Master UI's theme.
  */
+@theme {
+  /* Brand: Discord blurple. */
+  --color-brand: #5865f2;
+  --color-brand-ink: #ffffff;
+  --color-brand-text: light-dark(#4338ca, #a5b4fc);
+
+  /* Status */
+  --color-info: light-dark(#2563eb, #93c5fd);
+  --color-success: light-dark(#15803d, #4ade80);
+  --color-warning: light-dark(#b45309, #fbbf24);
+  --color-danger: light-dark(#b91c1c, #f87171);
+}
+
 @layer theme {
   :root, :host {
-    --corner-scale: .6;
+    --corner-scale: .4;
   }
 
   /* Master UI's squircle scale (1.6), by the same factor. */
   @supports (corner-shape: squircle) {
     :root, :host {
-      --corner-scale: .96;
+      --corner-scale: .64;
     }
   }
 }

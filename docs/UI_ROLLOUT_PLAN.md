@@ -6,8 +6,8 @@
 
 ## 原則
 
-1. **外觀沿用 Master UI。** 配色、框線、陰影、字級、間距、動效全部用 Master UI 的 token 與數值；
-   唯一的調整是圓角整體縮小（見「配色與圓角」）。
+1. **外觀沿用 Master UI。** 表面與灰階配色、框線、陰影、字級、間距、動效全部用 Master UI 的 token 與數值；
+   只有品牌色與狀態色換回 karyl 的色值，圓角整體縮小（見「配色與圓角」）。
 2. **同類型元件以 Master UI 為準。** 按鈕、欄位、對話框、選單等的設計、框線、padding、margin
    一律照 Master UI 的樣式表，不另寫一份。
 3. **包裝 Master UI 的原生元素與 CSS，不包裝它的 Vue 元件。** Master UI 的
@@ -24,7 +24,7 @@
 
 | 項目 | 舊 | 新 |
 | --- | --- | --- |
-| 樣式 | `tokens.css`、`reset.css`、`use-drawer.css`、`use-popover.css`（原始碼直接發布） | `ui.css`：建置時由 Master CSS 編譯器產生的純 CSS，含 Master UI 主題（圓角縮小）與選定元件的樣式表；`base.css`：Master CSS preset 的 base 層 |
+| 樣式 | `tokens.css`、`reset.css`、`use-drawer.css`、`use-popover.css`（原始碼直接發布） | `ui.css`：建置時由 Master CSS 編譯器產生的純 CSS，含 Master UI 主題（karyl 品牌與狀態色、圓角縮小）與選定元件的樣式表；`base.css`：Master CSS preset 的 base 層 |
 | 使用端設定 | 匯入四份 CSS | 匯入 `@karyl-chan/ui/base.css` 與 `@karyl-chan/ui/ui.css`；不需要安裝 Master CSS |
 | 圖示 | `@iconify/vue`（`material-symbols:*`，線上 API） | `@master/icons-vue`（內建於打包結果，離線可用） |
 | 定位 | `@popperjs/core` | 原生 `popover` + CSS anchor positioning |
@@ -45,13 +45,17 @@ Master UI 的原始樣式表要靠 Master CSS 編譯器處理（`@theme`、`@mix
 
 ## 配色與圓角
 
-配色直接用 Master UI 預設的 Moonstone（淺色）/ Obsidian（深色），品牌色是 indigo，不覆寫任何顏色 token。
-（早期版本把舊 `tokens.css` 的色值與 Discord blurple 搬進來，後來改回 Master UI 預設。）
+決定質感的顏色沿用 Master UI 預設的 Moonstone（淺色）/ Obsidian（深色）：背景、表面、灰階、線條、文字墨色、
+焦點、陰影都不覆寫。`src/theme/karyl.css` 只把高彩度的醒目色換回 karyl 舊 `tokens.css` 的值：
 
-`src/theme/karyl.css` 只改形狀：Master UI 的圓角對這個介面太圓。每個元件的圓角都是
-「半徑 × `--corner-scale`」，外框的半徑又是「內容半徑 + 內距 ÷ scale」，所以只把 `--corner-scale`
-乘上 0.6（圓角 1 → 0.6，支援 `corner-shape: squircle` 的瀏覽器 1.6 → 0.96），所有元件就一起變小，
-巢狀的圓角仍然對齊。膠囊形（`999px`）不受影響。要再調只改這一個係數。
+| Master UI token | karyl 值 |
+| --- | --- |
+| `--color-brand` / `-brand-ink` / `-brand-text` | Discord blurple `#5865f2` / 白 / `#4338ca`（深色 `#a5b4fc`） |
+| `--color-info` / `-success` / `-warning` / `-danger` | 舊 `--link` / success / warn / `--danger` 色系 |
+
+圓角整體縮小：每個元件的圓角都是「半徑 × `--corner-scale`」，外框的半徑又是「內容半徑 + 內距 ÷ scale」，
+所以只把 `--corner-scale` 乘上 0.4（圓角 1 → 0.4，支援 `corner-shape: squircle` 的瀏覽器 1.6 → 0.64），
+所有元件就一起變小，巢狀的圓角仍然對齊。膠囊形（`999px`）不受影響。要再調只改這一個係數。
 
 Master UI 的介面是單色的：主要按鈕（`btn-primary`）、開關、勾選、進度條都用墨色
 （`--color-surface-inverse`），品牌色只用在 `btn-brand` 這類「一個畫面一次」的位置。
@@ -81,8 +85,8 @@ karyl 的藍紫色因此出現在品牌按鈕、焦點框、品牌文字；這�
 | `AppModal` | `<dialog class="dialog">`；手機用 `dialog-sheet dialog-swipe` + `dialog-handle`，`drawer` 行為讓它能往下滑關閉 | `visible` / `@close` 受控介面、`closeOnBackdrop`、`closeOnEscape`、`header` / `footer` slot、`size`（`sm` / `md` / `lg`） |
 | `AppConfirmDialog`、`GlobalConfirmDialog`、`useConfirm` | `dialog dialog-sm` | Promise 式確認、`loading` / `error` / `progress`、載入中不可關閉 |
 | `AppPopover` | `<div popover class="popover">` + anchor positioning | `v-model:open`、外部 `referenceEl`（元素或虛擬點）、`placement`、`sameWidth`、`closeOnContentClick`；手機改 `dialog-sheet` |
-| `AppMenu` | `<div popover class="menu">` + `menu` 行為 | trigger slot、鍵盤操作（行為提供）、點選後關閉；手機改 `dialog-sheet` |
-| `AppSelectField` | 原生 `<select class="select">`；`filter` 時用 `combobox` + `listbox` 行為；手機上一律改成 `select` 樣式的按鈕（自帶下箭頭）開 `dialog-sheet`：`filter` 時內部是 command palette 的搜尋列 + `listbox`（`command` 行為），否則是 `listbox`（`listbox` 行為） | 泛型值（數字、null）、分組、`filter`、手機 drawer（`drawerTitle`、`filterPlaceholder`） |
+| `AppMenu` | `<div popover class="menu">` + `menu` 行為 | trigger slot、鍵盤操作（行為提供）、點選後關閉；手機改 `dialog-sheet`，項目沿用 menu 的字級與內距並對齊標題 |
+| `AppSelectField` | 原生 `<select class="select">`；`filter` 時用 `combobox` + `listbox` 行為；手機上一律改成 `select` 樣式的按鈕（自帶下箭頭）開 `dialog-sheet`：sheet 內的 `listbox` 放在 dialog-body 裡，選項文字與標題對齊；`filter` 時上方是一般的 `input-group` 搜尋欄，由元件設定選項的 `hidden` 與 `aria-selected`（方向鍵、Enter 在欄位裡操作），否則用 `listbox` 行為 | 泛型值（數字、null）、分組、`filter`、手機 drawer（`drawerTitle`、`filterPlaceholder`） |
 | `AppTextField` / `AppTextArea` | `field` + `input` | `v-model` 修飾子、label / hint / error 的 ID 連結（hint、error 不再包在 `<label>` 內） |
 | `AppTabs` / `AppTabsRouted` | `tabs`（primary）、`segmented`（pill）、直向 `tabs`（sidebar 子分頁）；手機改 `AppSelectField`，跟著開底部 sheet | 兩層分頁、鍵盤操作、`AppTabsRouted` 的 URL 同步 |
 | `AppToast` + `useToastStore` | `toast-region` + `toast` + `toast` 行為 | store API、常駐通知只能按鈕關閉；新通知把 region 重新推到 top layer 頂端，蓋在 modal 之上，Esc 由行為轉交給下面的 modal |
@@ -118,7 +122,7 @@ Master UI 需要 `light-dark()`、`oklch()`、`@layer`、CSS 巢狀、`:has()`�
 
 - 匯入改成 `@karyl-chan/ui/base.css` + `@karyl-chan/ui/ui.css`，刪掉舊的四份 CSS。
 - 舊 token（`--bg-surface`、`--text-muted`、`--border`、`--accent`、`--radius-*`、`--space-*` …）全部移除，改用 Master UI 的 token。
-- 配色換成 Master UI 預設（品牌色由 Discord blurple 改為 indigo）；需要 blurple 的地方自行覆寫 `--color-brand`。
+- 表面、灰階與文字色換成 Master UI 預設；品牌色（blurple）與狀態色維持 karyl 的色值。
 - 直接改 ui 內部 class 的地方會失效：plugin-radio 的 `.app-btn--loading`、`.app-item-card__chevron`；
   bot 的 `:deep(.app-toggle)`、`:deep(.app-badge)`、`.mono :deep(input)`；aktest 的 `.closest(".app-popover-content")`。
 - `AppModal` 的 `width`、`padding` props 移除，改用 `size` 與 Master UI 的 dialog 版面。

@@ -60,7 +60,8 @@ describe('AppSelectField', () => {
         const dialog = document.querySelector<HTMLDialogElement>('dialog.karyl-select-sheet')!;
         expect(dialog.open).toBe(true);
         expect(dialog.querySelector('.dialog-title')?.textContent).toContain('Pick a channel');
-        expect(dialog.querySelector('.command-input')).not.toBeNull();
+        const search = dialog.querySelector<HTMLInputElement>('.input-group .input-group-field')!;
+        expect(search).not.toBeNull();
         const options = Array.from(dialog.querySelectorAll<HTMLElement>('[role="option"]'));
         expect(options.find((o) => o.getAttribute('aria-checked') === 'true')?.textContent).toBe('general');
 
@@ -71,7 +72,6 @@ describe('AppSelectField', () => {
         options[3].click();
         await nextTick();
         expect(w.emitted('update:modelValue')?.[0]).toEqual([3]);
-        // The command behavior closes the dialog on a pick; AppModal reports it and the sheet closes.
         await flushPromises();
         expect(trigger.attributes('aria-expanded')).toBe('false');
     });
@@ -88,7 +88,7 @@ describe('AppSelectField', () => {
         await flushPromises();
         const dialog = document.querySelector<HTMLDialogElement>('dialog.karyl-select-sheet')!;
         expect(dialog.open).toBe(true);
-        expect(dialog.querySelector('.command-input')).toBeNull();
+        expect(dialog.querySelector('.input-group')).toBeNull();
         const list = dialog.querySelector<HTMLElement>('[role="listbox"]')!;
         expect(list.getAttribute('tabindex')).toBe('0');
 
@@ -96,5 +96,46 @@ describe('AppSelectField', () => {
         await flushPromises();
         expect(w.emitted('update:modelValue')?.[0]).toEqual([1]);
         expect(trigger.attributes('aria-expanded')).toBe('false');
+    });
+
+    it('filters the phone sheet from its field, and works the list with the arrows and Enter', async () => {
+        phone();
+        const w = render({ filter: true, ariaLabel: 'Channel', modelValue: null });
+        await w.find('button.karyl-select-trigger').trigger('click');
+        await flushPromises();
+        const dialog = document.querySelector<HTMLDialogElement>('dialog.karyl-select-sheet')!;
+        const search = dialog.querySelector<HTMLInputElement>('.input-group-field')!;
+        const visible = () => Array.from(dialog.querySelectorAll<HTMLElement>('[role="option"]'))
+            .filter((o) => !o.hidden).map((o) => o.textContent);
+        const active = () => dialog.querySelector('[role="option"][aria-selected="true"]')?.textContent;
+        expect(active()).toBe('None');
+
+        search.value = 'n';
+        search.dispatchEvent(new Event('input'));
+        await flushPromises();
+        expect(visible()).toEqual(['None', 'general', 'random', 'Lounge']);
+        search.value = 'ou';
+        search.dispatchEvent(new Event('input'));
+        await flushPromises();
+        expect(visible()).toEqual(['Lounge']);
+        expect(active()).toBe('Lounge');
+        expect(search.getAttribute('aria-activedescendant')).toBe(dialog.querySelector('[aria-selected="true"]')!.id);
+
+        search.value = 'n';
+        search.dispatchEvent(new Event('input'));
+        await flushPromises();
+        expect(active()).toBe('None');
+        const down = () => search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+        down();
+        await flushPromises();
+        expect(active()).toBe('general');
+        // The disabled "random" is skipped.
+        down();
+        await flushPromises();
+        expect(active()).toBe('Lounge');
+        search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        await flushPromises();
+        expect(w.emitted('update:modelValue')?.[0]).toEqual([3]);
+        expect(dialog.open).toBe(false);
     });
 });

@@ -116,9 +116,17 @@ function onItemClick(event: MouseEvent) {
     display: contents;
 }
 
-/* In a sheet the items stand in a column, at the menu's own item geometry. */
+/*
+ * In a sheet the items stand in a column in the menu's own type and inset (a `menu` is drawn only as a popover),
+ * pulled out by the inset and an item's padding so their words line up with the sheet's title.
+ */
 .karyl-menu-sheet {
+    --menu-inset: 4px;
     display: flex;
     flex-direction: column;
+    margin-inline: calc(-1 * (var(--menu-inset) + .5rem));
+    padding: var(--menu-inset);
+    color: var(--color-text-strong);
+    font: 400 var(--font-size-control)/1.2 var(--font-family-sans);
 }
 </style>
