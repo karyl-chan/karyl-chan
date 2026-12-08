@@ -77,38 +77,36 @@
    * control of one hue (the one btn-brand wears), toned with the brand. Disabled it keeps Master UI's look, and
    * btn-primary btn-danger keeps its red.
    */
-  .btn.btn-primary:not(.btn-danger, :disabled, [aria-disabled="true"]) {
+  .btn.btn-primary:not(.btn-danger, :disabled, [aria-disabled="true"], [aria-busy="true"]) {
     --tone: var(--color-brand);
     --tone-ink: var(--color-brand-ink);
     @apply --control-tone;
 
     @media (hover: hover) {
-      &:hover:not([aria-busy="true"]) {
+      &:hover {
         @apply --control-tone-hover;
       }
     }
 
-    &:active:not([aria-busy="true"]) {
+    &:active {
       @apply --control-tone-pressed;
     }
   }
 
   /*
-   * A busy button stays pressed: the press that started the work holds until it ends. Each kind takes its own
-   * pressed face from Master UI: the well of a raised or quiet button (a quiet one in strong ink, a danger one in
-   * its status ink), and the pressed tone of a one-hue button (primary, brand, primary danger).
+   * A busy button looks disabled until the work ends, as Master UI draws a disabled one of its kind: a flat well
+   * in disabled ink (a quiet one keeps no material), with its spinner in the same ink. It keeps aria-busy's
+   * cursor and stays focusable.
    */
-  .btn[aria-busy="true"]:not(:disabled, [aria-disabled="true"]) {
-    translate: 0 var(--btn-lift);
+  .btn[aria-busy="true"] {
+    translate: none;
     background: var(--color-surface-inset);
-    box-shadow: var(--shadow-pressed);
+    color: var(--color-text-disabled);
+    box-shadow: var(--shadow-flat);
 
-    &.btn-quiet:not(.btn-danger) {
-      color: var(--color-text-strong);
-    }
-
-    &:is(.btn-primary, .btn-brand) {
-      @apply --control-tone-pressed;
+    &.btn-quiet {
+      background: transparent;
+      box-shadow: none;
     }
   }
 
