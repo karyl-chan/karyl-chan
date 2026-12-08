@@ -144,9 +144,14 @@ const showNicknameLine = computed(
     }
 }
 
-/* The banner: card-media at a 3 : 1 strip, the picture covering it. */
+/*
+ * The banner: card-media at a 3 : 1 strip, the picture covering it. While loading it is a skeleton, whose band of
+ * light needs its own size and position to travel.
+ */
 .karyl-user-card-banner {
     aspect-ratio: 3 / 1;
+}
+.karyl-user-card-banner:not(.skeleton) {
     background-position: center;
     background-size: cover;
 }
