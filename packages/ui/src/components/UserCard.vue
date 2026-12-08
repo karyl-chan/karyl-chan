@@ -151,9 +151,15 @@ const showNicknameLine = computed(
     background-size: cover;
 }
 
-/* The avatar sits over the banner's lower edge, ringed in the card's surface. */
+/*
+ * The avatar sits over the banner's lower edge, ringed in the card's surface and backed by it: the avatar's own
+ * chip tone is translucent, and a picture with transparent parts would show the banner through.
+ */
 .karyl-user-card-avatar {
     margin-block-start: calc(-36px - 1rem);
+    background:
+        linear-gradient(var(--color-surface-chip), var(--color-surface-chip)),
+        var(--surface-color, var(--color-surface-raised));
     box-shadow: 0 0 0 4px var(--surface-color, var(--color-surface-raised));
 }
 
