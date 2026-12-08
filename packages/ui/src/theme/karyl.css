@@ -74,7 +74,7 @@
 
   /*
    * The primary button is blurple, as Discord's is, instead of Master UI's ink: Master UI's own recipe for a
-   * control of one hue (the one btn-brand wears), toned with the brand. Disabled it keeps Master UI's look, and
+   * control of one hue (the one btn-brand wears), toned with the brand. Disabled or busy it fades (below), and
    * btn-primary btn-danger keeps its red.
    */
   .btn.btn-primary:not(.btn-danger, :disabled, [aria-disabled="true"], [aria-busy="true"]) {
@@ -108,6 +108,17 @@
       background: transparent;
       box-shadow: none;
     }
+  }
+
+  /*
+   * A disabled primary stays blurple at half strength, as Discord's does, instead of Master UI's grey well; a busy
+   * one looks the same (see above). Its label and spinner fade with it.
+   */
+  .btn.btn-primary:not(.btn-danger):is(:disabled, [aria-disabled="true"], [aria-busy="true"]) {
+    --tone: var(--color-brand);
+    --tone-ink: var(--color-brand-ink);
+    @apply --control-tone;
+    opacity: .5;
   }
 
   /*
