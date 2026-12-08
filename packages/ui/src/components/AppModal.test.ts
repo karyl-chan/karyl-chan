@@ -161,4 +161,19 @@ describe('AppModal', () => {
         await w.setProps({ closeOnBackdrop: false });
         expect(dialog.getAttribute('closedby')).toBe('closerequest');
     });
+
+    it('puts the sheet back at its open rest after the drawer behavior has moved it, when it opens', async () => {
+        phone();
+        track(mount(AppModal, {
+            attachTo: document.body,
+            props: { visible: true, title: 'T' },
+            slots: { default: () => h('p', 'Body') }
+        }));
+        await nextTick();
+        const [dialog] = dialogs();
+        const scrollTo = vi.fn();
+        dialog.scrollTo = scrollTo as unknown as HTMLDialogElement['scrollTo'];
+        dialog.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'open' }));
+        expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
+    });
 });

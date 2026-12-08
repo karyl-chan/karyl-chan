@@ -66,12 +66,25 @@ const classes = computed(() => (isMobile.value
 watchEffect((onCleanup) => {
     const dialog = root.value;
     if (!dialog || !isMobile.value) return;
-    onCleanup(drawer(dialog));
+    const detach = drawer(dialog);
+    // After the drawer's own `toggle` handler, which nudges the panel to its rest with a `scrollBy` (below).
+    const onToggle = (event: Event) => {
+        if ((event as ToggleEvent).newState === 'open') restSheet(dialog);
+    };
+    dialog.addEventListener('toggle', onToggle);
+    onCleanup(() => {
+        dialog.removeEventListener('toggle', onToggle);
+        detach();
+    });
 }, { flush: 'post' });
 /*
- * A sheet swiped away keeps its track scrolled to the gone rest, and the browser snaps back to it when the
- * dialog opens again: the sheet would open off screen over an inert page. Put the track at the panel's rest
- * (its start: the track runs bottom-up), now and once the parts have laid out.
+ * Keep an opening sheet at the panel's rest: the track's start, since it runs bottom-up. Two things scroll it
+ * to the gone rest instead, and the sheet opens off screen over an inert page:
+ * - a sheet swiped away keeps its track at the gone rest, and the browser snaps back to it on reopening;
+ * - the drawer behavior puts the panel at its rest with a relative `scrollBy` measured while the sheet slides
+ *   in, and a sub-pixel error there (-0.00003px) is a scroll toward the gone rest, which Chrome snaps on to.
+ * `scrollTo` an absolute 0 snaps to the nearest rest instead: run it when the dialog opens, after the drawer's
+ * `toggle`, and once the parts have laid out.
  */
 function restSheet(dialog: HTMLDialogElement) {
     const rest = () => dialog.scrollTo?.({ top: 0, behavior: 'instant' });
