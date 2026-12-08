@@ -25,7 +25,7 @@
 | 項目 | 舊 | 新 |
 | --- | --- | --- |
 | 樣式 | `tokens.css`、`reset.css`、`use-drawer.css`、`use-popover.css`（原始碼直接發布） | `ui.css`：建置時由 Master CSS 編譯器產生的純 CSS，含 Master UI 主題（karyl 品牌與狀態色、圓角縮小）與選定元件的樣式表；`base.css`：Master CSS preset 的 base 層 |
-| 使用端設定 | 匯入四份 CSS | 匯入 `@karyl-chan/ui/base.css` 與 `@karyl-chan/ui/ui.css`；不需要安裝 Master CSS |
+| 使用端設定 | 匯入四份 CSS | 匯入 `@karyl-chan/ui/base.css` 與 `@karyl-chan/ui/ui.css`；不需要安裝或設定 Master CSS。使用指南：`packages/ui/README.md` |
 | 圖示 | `@iconify/vue`（`material-symbols:*`，線上 API） | `@master/icons-vue`（內建於打包結果，離線可用） |
 | 定位 | `@popperjs/core` | 原生 `popover` + CSS anchor positioning |
 | 建置 | 無 | `pnpm --filter @karyl-chan/ui build` 產生 `dist/`；`prepack` 自動執行。需要 Node 24（`@master/css-compiler` 的要求） |
@@ -34,9 +34,12 @@
 
 Master UI 的原始樣式表要靠 Master CSS 編譯器處理（`@theme`、`@mixin`、`@apply`）。
 使用端（bot 前端、各 plugin）都沒有 Master CSS，所以由本套件在建置時編譯成純 CSS 發布，
-做法與 Master UI 自己的 `standalone.css` 相同，只是元件只收需要的那些。
+做法與 Master UI 自己的 `standalone.css` 相同。
 
-- `ui.css` 收錄的元件定義在 `packages/ui/scripts/build-css.mjs` 的清單。新增元件時加進清單。
+- `ui.css` 收錄 Master UI 全部的元件與 layout 樣式表（照 `master.css` 的匯入順序），建置時逐一核對每份 contract
+  列出的 class 都有規則，少一個就建置失敗。Master UI 升級新增元件時自動跟上，不用維護清單。
+- 需要 script 的元件，behavior 由 `@karyl-chan/ui/behaviors` 轉出（含型別），Vue 裡用 `useBehavior` 掛載；
+  使用端不必直接依賴 `@master/ui`。用法見 `packages/ui/README.md`。
 - `ui.css` 會註冊 Master UI 主題的所有 token 與 preset 的 `--spacing-*`、`--font-family-*`，
   使用端可以在自己的 CSS 直接用 `var(--color-surface-raised)`、`var(--spacing-md)` 等。
 - 使用端可以在自己的模板直接寫 `ui.css` 收錄的 Master UI class（`btn btn-primary`、`badge`、`switch` …）。
@@ -87,10 +90,10 @@ Master UI 原本是單色介面：主要按鈕、開關、勾選、進度條都�
 | --- | --- | --- |
 | `Stack` / `Cluster` / `Spacer` | Master CSS preset 的 `--spacing-*` | 由版面元件管理間距；`gap` 改吃 Master 的間距名稱（`3xs`…`5xl`） |
 | `AppModal` | `<dialog class="dialog">`；手機用 `dialog-sheet dialog-swipe` + `dialog-handle`，`drawer` 行為讓它能往下滑關閉 | `visible` / `@close` 受控介面、`closeOnBackdrop`、`closeOnEscape`、`header` / `footer` slot、`size`（`sm` / `md` / `lg`） |
-| `AppConfirmDialog`、`GlobalConfirmDialog`、`useConfirm` | `dialog dialog-sm` | Promise 式確認、`loading` / `error` / `progress`、載入中不可關閉 |
+| `AppConfirmDialog`、`useConfirm` | `dialog dialog-sm` | Promise 式確認、`loading` / `error` / `progress`、載入中不可關閉 |
 | `AppPopover` | `<div popover class="popover">` + anchor positioning | `v-model:open`、外部 `referenceEl`（元素或虛擬點）、`placement`、`sameWidth`、`closeOnContentClick`；手機改 `dialog-sheet` |
 | `AppMenu` | `<div popover class="menu">` + `menu` 行為 | trigger slot、鍵盤操作（行為提供）、點選後關閉；手機改 `dialog-sheet`，項目沿用 menu 的字級與內距並對齊標題 |
-| `AppSelectField` | 原生 `<select class="select">`；`filter` 時用 `combobox` + `listbox` 行為；手機上一律改成 `select` 樣式的按鈕（自帶下箭頭）開 `dialog-sheet`：sheet 內的 `listbox` 放在 dialog-body 裡，選項文字與標題對齊；`filter` 時上方是一般的 `input-group` 搜尋欄，由元件設定選項的 `hidden` 與 `aria-selected`（方向鍵、Enter 在欄位裡操作），否則用 `listbox` 行為 | 泛型值（數字、null）、分組、`filter`、手機 drawer（`drawerTitle`、`filterPlaceholder`） |
+| `AppSelectField` | 原生 `<select class="select">`；`filter` 時用 `combobox` + `listbox` 行為；手機上一律改成 `select` 樣式的按鈕（自帶下箭頭）開 `dialog-sheet`：sheet 內的 `listbox` 放在 dialog-body 裡，選項文字與標題對齊；`filter` 時上方是一般的 `input-group` 搜尋欄，由元件設定選項的 `hidden` 與 `aria-selected`（方向鍵、Enter 在欄位裡操作），否則用 `listbox` 行為 | 泛型值（數字、null）、分組、`filter`、手機 drawer（`drawerTitle`、`filterPlaceholder`）；`label` / `hideLabel` / `hint` / `error` 照 `AppTextField` |
 | `AppTextField` / `AppTextArea` | `field` + `input` | `v-model` 修飾子、label / hint / error 的 ID 連結（hint、error 不再包在 `<label>` 內） |
 | `AppTabs` / `AppTabsRouted` | `tabs`（primary）、`segmented`（pill）、直向 `tabs`（sidebar 子分頁）；手機改 `AppSelectField`，跟著開底部 sheet | 兩層分頁、鍵盤操作、`AppTabsRouted` 的 URL 同步 |
 | `AppToast` + `useToastStore` | `toast-region` + `toast` + `toast` 行為 | store API、常駐通知只能按鈕關閉；新通知把 region 重新推到 top layer 頂端，蓋在 modal 之上，Esc 由行為轉交給下面的 modal |
@@ -101,9 +104,15 @@ Master UI 原本是單色介面：主要按鈕、開關、勾選、進度條都�
 
 ### Composables
 
-- **保留**：`useAppShell`、`useBreakpoint`、`useColorScheme`、`useConfirm`、`useEscapeStack`、`useFileDrop`、`useLongPress`、`useShiftKey`、`useToastStore`。
-  `useEscapeStack` 只給不在 top layer 的自製 overlay；有 modal dialog 或 `auto` popover 開著時它不攔 Esc，交給瀏覽器。
-- **移除**：`useDrawer`、`usePopover`、`useClickOutsideStack`、`useScrollLock`、`lib/focus.ts`。原生 `<dialog>` 與 `popover` 已負責頂層、焦點鎖定、Escape 與點外關閉。
+- **保留**：`useAppShell`、`useBreakpoint`、`useColorScheme`、`useConfirm`、`useFileDrop`、`useLongPress`、`useShiftKey`、`useToastStore`。
+- **移除**：`useDrawer`、`usePopover`、`useClickOutsideStack`、`useScrollLock`、`useEscapeStack`、`lib/focus.ts`。原生 `<dialog>` 與 `popover` 已負責頂層、焦點鎖定、Escape 與點外關閉；
+  疊在一起的 overlay 由瀏覽器依 top layer 順序先關最上層，不需要自己維護 Escape 堆疊。
+- 這些 composable 都不靠模組層級的共用狀態運作，頁面上載入兩份套件（例如 Vite 開發模式的 dependency 預先打包）也不會壞：
+  - `useConfirm()` 每次 `confirm()` 自己掛一個 `AppConfirmDialog`，關閉後卸載；不需要在 app 根部放 `GlobalConfirmDialog`。
+    在元件 setup 裡呼叫時，確認框沿用該 app 的 context（provide、全域元件、設定），id 用自己的前綴，不會跟 app 的 `useId()` 撞號。
+    同時問兩個問題時會疊起來，各自 resolve（舊版是新的取代舊的、舊的 resolve `false`）。
+  - `useColorScheme()` 以 `<html data-theme>` 為準：ref 透過 MutationObserver 跟著屬性走，另一個分頁改了也會經 `storage` 事件同步。
+  - `useToastStore` 是 pinia store，狀態在 pinia 實例上。
 - `createVirtualElement` / `createVirtualElementFromEvent` 保留，供 `AppPopover` 的虛擬錨點使用。
 
 ## 瀏覽器基準
@@ -136,5 +145,14 @@ Master UI 需要 `light-dark()`、`oklch()`、`@layer`、CSS 巢狀、`:has()`�
 - AppButton 的 `loading` 改成 `<button class="btn" aria-busy="true">` 並在按鈕裡放 `<span class="spinner spinner-inline" aria-hidden="true"></span>`：Master UI 的 `aria-busy` 只讓按鈕停止回應，不會自己畫 spinner。karyl 讓忙碌中的按鈕畫成同類按鈕的停用樣式（一般按鈕是平的凹槽、停用墨色；主要按鈕是半透明品牌色；spinner 跟著文字色），直到工作結束；它仍可聚焦，游標維持 `progress`。
 - `AppTextField` 的 `muted`、`fullWidth` props 移除；`class` / `style` 落在外層 `field`，其餘屬性落在 `input`。
 - `AppTabs` 新增 `variant`（`underline` 預設、`pill`）與 `label` / `subLabel`（tablist 的無障礙名稱）。
-- `UserCard` / `UserItem` 的 BOT 標籤可用 `botLabel` 換字；`UserItem` 的 `active` 以 `aria-current` 表示。
+- `UserCard` / `UserItem` 的 BOT 標籤可用 `botLabel` 換字；`UserItem` 的 `active` 以 `aria-current` 表示，
+  `click` 事件帶出原始的 `MouseEvent`（判斷修飾鍵、中鍵）。
+- `AppMenu` / `AppPopover` 會在 `#trigger` 的第一個元素加上 `aria-haspopup`（`menu` / `dialog`，觸發元素自己寫了就保留）與 `aria-expanded`，使用端不用自己標。
+- `GlobalConfirmDialog` 移除：刪掉 app 根部的 `<GlobalConfirmDialog />`，`useConfirm()` 的 `confirm()` 用法不變；
+  `useConfirm()` 只回傳 `confirm`（`pending`、`handleConfirm`、`handleClose` 移除）。
+- `useEscapeStack` 移除：bot 前端用到它的四個自製 overlay 改用原生頂層元件——`QuickSwitcher` 改 `AppModal`、
+  `ImageLightbox` 改 `<dialog>`（可用 Master 的 `lightbox`）、`MessageContextMenu` 改 `AppMenu` 或指向游標的 `AppPopover`、
+  `PinnedPanel` 改 `AppPopover` 或 `AppModal`。
+- `useColorScheme()` 的 `colorScheme` 改為可寫的 computed，寫入等同 `setColorScheme()`。
+- `packages/ui` 開啟 `noUncheckedIndexedAccess`：使用端開這個選項時，不會再從庫的原始碼冒出錯誤。
 - `Stack` / `Cluster` 的 `gap` 改用 Master 的 spacing 級距（`2xs`…`5xl`），舊的數字級距失效。
