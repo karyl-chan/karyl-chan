@@ -21,19 +21,3 @@ export function showPopover(element: HTMLElement): void {
 export function hidePopover(element: HTMLElement): void {
   if (isPopoverOpen(element)) element.hidePopover?.();
 }
-
-/**
- * Whether the top layer holds something that closes on Escape by itself: a modal dialog or an `auto` popover.
- * Manual popovers (the toast region) do not count.
- */
-export function escapeOwnedByTopLayer(document: Document = globalThis.document): boolean {
-  // The `data-*` selectors are the test DOM's stand-ins (vitest.setup.ts); a browser never sets them.
-  if (document.querySelector('dialog[data-modal], [popover="auto"][data-popover-open], [popover=""][data-popover-open]')) {
-    return true;
-  }
-  try {
-    return !!document.querySelector('dialog:modal, [popover="auto"]:popover-open, [popover=""]:popover-open');
-  } catch {
-    return false;
-  }
-}

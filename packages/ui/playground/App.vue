@@ -11,7 +11,6 @@ import {
     AppTextField,
     AppToast,
     Cluster,
-    GlobalConfirmDialog,
     Stack,
     UnreadPill,
     UserAvatar,
@@ -259,7 +258,6 @@ async function askDelete() {
             </template>
         </AppModal>
 
-        <GlobalConfirmDialog />
         <AppToast />
     </main>
 </template>
