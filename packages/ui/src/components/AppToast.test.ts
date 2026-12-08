@@ -55,9 +55,18 @@ describe('AppToast', () => {
         wrapper = mount(AppToast, { attachTo: document.body });
         await nextTick();
     }
-    const items = () => Array.from(document.querySelectorAll<HTMLElement>('.toast-item'));
+    const items = () => Array.from(document.querySelectorAll<HTMLDialogElement>('.toast-region .toast'));
 
-    it('uses role=alert for error/warn and polite role=status for info/success', async () => {
+    it('shows the region as a manual popover live region', async () => {
+        await render();
+        const region = document.querySelector<HTMLElement>('.toast-region')!;
+        expect(region.getAttribute('popover')).toBe('manual');
+        expect(region.getAttribute('aria-live')).toBe('polite');
+        expect(region.getAttribute('aria-label')).toBe('Notifications');
+        expect(region.hasAttribute('data-popover-open')).toBe(true);
+    });
+
+    it('makes error/warn assertive alerts and tones each toast', async () => {
         await render();
         const store = useToastStore();
         store.show('e', 'error');
@@ -69,11 +78,23 @@ describe('AppToast', () => {
         const [e, w, i, s] = items();
         expect(e.getAttribute('role')).toBe('alert');
         expect(w.getAttribute('role')).toBe('alert');
-        expect(i.getAttribute('role')).toBe('status');
-        expect(i.getAttribute('aria-live')).toBe('polite');
-        expect(s.getAttribute('role')).toBe('status');
-        expect(s.classList.contains('toast-item--success')).toBe(true);
-        expect(w.classList.contains('toast-item--warn')).toBe(true);
+        expect(i.hasAttribute('role')).toBe(false);
+        expect(i.open).toBe(true);
+        expect(e.classList.contains('toast-danger')).toBe(true);
+        expect(w.classList.contains('toast-warning')).toBe(true);
+        expect(i.classList.contains('toast-info')).toBe(true);
+        expect(s.classList.contains('toast-success')).toBe(true);
+        expect(s.querySelector('.toast-description')?.textContent).toBe('s');
+    });
+
+    it('a click dismisses a timed toast', async () => {
+        await render();
+        const store = useToastStore();
+        store.show('timed', 'info');
+        await nextTick();
+        items()[0].click();
+        await nextTick();
+        expect(store.items).toHaveLength(0);
     });
 
     it('renders a close button only for sticky toasts and ignores body clicks on them', async () => {

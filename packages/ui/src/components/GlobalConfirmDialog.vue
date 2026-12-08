@@ -19,6 +19,7 @@ const opts = computed(() => pending.value?.options ?? {
         :confirm-label="opts.confirmLabel ?? 'OK'"
         :confirm-variant="opts.confirmVariant ?? 'primary'"
         :cancel-label="opts.cancelLabel"
+        :close-label="opts.closeLabel"
         @confirm="handleConfirm"
         @close="handleClose"
     />

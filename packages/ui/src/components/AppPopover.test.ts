@@ -2,8 +2,10 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { defineComponent, h, nextTick, ref } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import AppPopover from './AppPopover.vue';
-import AppSelect from './AppSelect.vue';
-import { createVirtualElement } from '../composables/use-popover';
+import { createVirtualElement } from '../lib/anchor';
+import { isPopoverOpen } from '../lib/top-layer';
+
+// jsdom has no popover API; vitest.setup.ts stubs it with a `data-popover-open` marker and toggle events.
 
 const wrappers: VueWrapper[] = [];
 afterEach(() => {
@@ -11,16 +13,21 @@ afterEach(() => {
     document.body.innerHTML = '';
 });
 
-function mountTracked<T>(...args: Parameters<typeof mount>) {
+function mountTracked(...args: Parameters<typeof mount>) {
     const w = mount(...args);
     wrappers.push(w);
-    return w as unknown as VueWrapper<T & InstanceType<typeof AppPopover>>;
+    return w;
 }
 
-function content(text: string): HTMLElement {
-    const el = Array.from(document.querySelectorAll<HTMLElement>('.app-popover-content'))
+function lastOpen(w: VueWrapper): unknown {
+    const calls = w.emitted('update:open') ?? [];
+    return calls[calls.length - 1];
+}
+
+function popover(text: string): HTMLElement {
+    const el = Array.from(document.querySelectorAll<HTMLElement>('.popover'))
         .find((c) => c.textContent?.includes(text));
-    if (!el) throw new Error(`popover content "${text}" not found`);
+    if (!el) throw new Error(`popover "${text}" not found`);
     return el;
 }
 
@@ -34,15 +41,21 @@ describe('AppPopover', () => {
             }
         });
         await nextTick();
-        expect(content('uncontrolled body').hasAttribute('data-show')).toBe(false);
+        const el = popover('uncontrolled body');
+        expect(el.getAttribute('popover')).toBe('auto');
+        expect(isPopoverOpen(el)).toBe(false);
 
         await w.find('.trig').trigger('click');
         await nextTick();
-        expect(content('uncontrolled body').hasAttribute('data-show')).toBe(true);
+        expect(isPopoverOpen(el)).toBe(true);
         expect(w.emitted('update:open')?.[0]).toEqual([true]);
+        // Anchored to the trigger.
+        const anchorName = (w.find('.trig').element as HTMLElement).style.getPropertyValue('anchor-name');
+        expect(anchorName).toMatch(/^--karyl-anchor-/);
+        expect(el.style.getPropertyValue('position-anchor')).toBe(anchorName);
     });
 
-    it('still honours a bound v-model:open (controlled)', async () => {
+    it('honours a bound v-model:open (controlled)', async () => {
         const Host = defineComponent({
             setup() {
                 const open = ref(false);
@@ -57,27 +70,78 @@ describe('AppPopover', () => {
         });
         const w = mountTracked(Host, { attachTo: document.body });
         await nextTick();
-        expect(content('controlled body').hasAttribute('data-show')).toBe(false);
+        expect(isPopoverOpen(popover('controlled body'))).toBe(false);
         await w.find('.trig').trigger('click');
         await nextTick();
-        expect(content('controlled body').hasAttribute('data-show')).toBe(true);
+        expect(isPopoverOpen(popover('controlled body'))).toBe(true);
     });
 
-    it('AppSelect opens uncontrolled too', async () => {
-        const w = mountTracked(AppSelect, {
+    it('reports a close by the browser (light dismiss) back to the owner', async () => {
+        const w = mountTracked(AppPopover, {
             attachTo: document.body,
+            props: { open: true },
             slots: {
-                trigger: () => h('button', { class: 'trig' }, 'Pick'),
-                default: () => h('p', 'select body')
+                trigger: () => h('button', { class: 'trig' }, 'Open'),
+                default: () => h('p', 'dismiss body')
             }
         });
         await nextTick();
-        await w.find('.trig').trigger('click');
         await nextTick();
-        expect(content('select body').hasAttribute('data-show')).toBe(true);
+        const el = popover('dismiss body');
+        expect(isPopoverOpen(el)).toBe(true);
+        el.hidePopover();
+        expect(lastOpen(w)).toEqual([false]);
     });
 
-    it('accepts a VirtualElement as referenceEl and closes on outside click', async () => {
+    it('a press on the trigger of an open popover leaves it closed', async () => {
+        const w = mountTracked(AppPopover, {
+            attachTo: document.body,
+            slots: {
+                trigger: () => h('button', { class: 'trig' }, 'Open'),
+                default: () => h('p', 'press body')
+            }
+        });
+        await nextTick();
+        const trig = w.find('.trig');
+        await trig.trigger('click');
+        await nextTick();
+        const el = popover('press body');
+        expect(isPopoverOpen(el)).toBe(true);
+
+        // The browser light-dismisses on pointerdown, before the click lands.
+        await trig.trigger('pointerdown');
+        el.hidePopover();
+        await trig.trigger('click');
+        await nextTick();
+        expect(isPopoverOpen(el)).toBe(false);
+    });
+
+    it('closeOnClickOutside=false makes a manual popover that still closes on Escape', async () => {
+        const w = mountTracked(AppPopover, {
+            attachTo: document.body,
+            props: { open: true, closeOnClickOutside: false },
+            slots: { default: () => h('p', 'manual body') }
+        });
+        await nextTick();
+        await nextTick();
+        const el = popover('manual body');
+        expect(el.getAttribute('popover')).toBe('manual');
+        el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(lastOpen(w)).toEqual([false]);
+    });
+
+    it('closeOnContentClick closes after a click inside', async () => {
+        const w = mountTracked(AppPopover, {
+            attachTo: document.body,
+            props: { open: true, closeOnContentClick: true },
+            slots: { default: () => h('button', { class: 'choice' }, 'choice body') }
+        });
+        await nextTick();
+        (popover('choice body').querySelector('.choice') as HTMLElement).click();
+        expect(lastOpen(w)).toEqual([false]);
+    });
+
+    it('pins the popover at a VirtualElement point, without a trigger wrapper', async () => {
         const Host = defineComponent({
             setup() {
                 const open = ref(true);
@@ -92,25 +156,18 @@ describe('AppPopover', () => {
                 }, { default: () => h('p', 'virtual body') });
             }
         });
-        const w = mountTracked<{ open: boolean; anchor: ReturnType<typeof createVirtualElement> }>(
-            Host, { attachTo: document.body }
-        );
+        const w = mountTracked(Host, { attachTo: document.body });
         await nextTick();
-        expect(content('virtual body').hasAttribute('data-show')).toBe(true);
-        // No trigger wrapper is rendered for an external anchor.
-        expect(document.querySelector('.app-popover-trigger')).toBeNull();
+        await nextTick();
+        const el = popover('virtual body');
+        expect(isPopoverOpen(el)).toBe(true);
+        expect(document.querySelector('.karyl-popover-trigger')).toBeNull();
+        expect(el.style.getPropertyValue('inset')).toContain('60px');
 
-        // Swapping the anchor while open must not throw.
-        (w.vm as unknown as { anchor: unknown }).anchor = createVirtualElement(10, 10, document.body);
+        // Swapping the anchor while open re-places it.
+        (w.vm as unknown as { anchor: unknown }).anchor = createVirtualElement(10, 20);
         await nextTick();
         await nextTick();
-
-        // Let the show-click guard (setTimeout 0) lapse, then click outside.
-        await new Promise((r) => setTimeout(r, 0));
-        const outside = document.createElement('div');
-        document.body.appendChild(outside);
-        outside.click();
-        await nextTick();
-        expect((w.vm as unknown as { open: boolean }).open).toBe(false);
+        expect(el.style.getPropertyValue('inset')).toContain('20px');
     });
 });

@@ -1,23 +1,18 @@
 <script setup lang="ts">
 /**
- * UserCard — full user profile card with banner, animated avatar,
- * display name, tag line, and slot-driven extras.
+ * UserCard — a profile card on Master UI's `card`: the banner as `card-media`, the avatar over its lower edge,
+ * the name as `card-title` (with a `badge` for bots), the nickname and `@username` as `card-description`s.
  *
- * Pure presentation. Mirror of the bot's DiscordUserCard chrome but
- * with no store / router / api coupling — caller passes the resolved
- * values directly.
+ * Pure presentation: the caller passes resolved values, no store / router / api.
  *
- * Animation defaults to `always` (banner + avatar) because the card
- * is typically opened from a deliberate click — the user wants to
- * see the animated asset they came here for. Override per-instance
- * with `avatarAnimate` / `bannerAnimate`.
+ * karyl's own parts: Discord's animated avatar and banner (both `always` by default, since the card is opened
+ * on purpose; override with `avatarAnimate` / `bannerAnimate`), the accent colour standing in for a missing
+ * banner, and a `loading` state drawn with `skeleton`s.
  *
  * Slots:
- * - `#facts`: key/value rows under the name. Use a `<dl class="facts">`
- *   inside, or anything you want.
- * - `#actions`: a row of buttons under the facts (e.g. "Send DM").
- * - `#default`: free-form content area appended to the body, useful
- *   for plugin-specific extras (recent activity, last seen, etc.).
+ * - `#facts`: rows under the name (a `<dl>`, or anything), in the `card-body`.
+ * - `#actions`: buttons, in the `card-footer`.
+ * - `#default`: anything else, under a divider at the foot of the body.
  */
 import { computed } from 'vue';
 import { animatedAvatarUrl, isAnimatedBanner } from '../lib/avatar';
@@ -25,27 +20,25 @@ import UserAvatar from './UserAvatar.vue';
 
 const props = withDefaults(defineProps<{
     name: string;
-    /** Optional secondary display line (server-profile vs. global name divergence). */
+    /** A second display line, when the server nickname differs from the global name. */
     nickname?: string | null;
-    /** `@username` (no `@` needed — the component renders the prefix). */
+    /** `@username` (without the `@`). */
     username?: string | null;
-    /** Discriminator (`#1234`). Rendered alongside `username` if set. */
+    /** Discriminator (`#1234`), shown after the username. */
     discriminator?: string | null;
-    /** Avatar URL — animated detection auto-handled by UserAvatar. */
     avatarUrl?: string | null;
-    /** Banner URL — animated detection auto-handled here. */
     bannerUrl?: string | null;
-    /** Discord accent colour (24-bit integer). Used when there's no banner. */
+    /** Discord accent colour (24-bit integer), for a card without a banner. */
     accentColor?: number | null;
-    /** Renders a 'BOT' tag next to the name. */
+    /** Shows a `BOT` badge beside the name. */
     isBot?: boolean;
-    /** Avatar animation mode. Default `always`. */
+    /** Text of the bot badge. */
+    botLabel?: string;
     avatarAnimate?: 'never' | 'hover' | 'always';
-    /** Banner animation mode. Default `always`. */
     bannerAnimate?: 'never' | 'hover' | 'always';
-    /** Skeleton mode — shows shimmer placeholders for name / facts. */
+    /** Skeleton placeholders in place of the name and facts. */
     loading?: boolean;
-    /** Optional inline error message. */
+    /** An inline error message. */
     error?: string | null;
 }>(), {
     nickname: null,
@@ -55,10 +48,11 @@ const props = withDefaults(defineProps<{
     bannerUrl: null,
     accentColor: null,
     isBot: false,
+    botLabel: 'BOT',
     avatarAnimate: 'always',
     bannerAnimate: 'always',
     loading: false,
-    error: null,
+    error: null
 });
 
 defineSlots<{
@@ -68,19 +62,16 @@ defineSlots<{
 }>();
 
 const bannerStyle = computed(() => {
-    if (props.loading) return { backgroundColor: 'var(--bg-surface-2)' };
+    if (props.loading) return undefined;
     if (props.bannerUrl) {
-        const animated =
-            props.bannerAnimate === 'always' && isAnimatedBanner(props.bannerUrl);
+        const animated = props.bannerAnimate === 'always' && isAnimatedBanner(props.bannerUrl);
         const url = animated ? animatedAvatarUrl(props.bannerUrl) : props.bannerUrl;
-        return { backgroundImage: `url(${url})` };
+        return { backgroundImage: `url(${JSON.stringify(url)})` };
     }
     if (typeof props.accentColor === 'number') {
-        return {
-            backgroundColor: `#${props.accentColor.toString(16).padStart(6, '0')}`,
-        };
+        return { backgroundColor: `#${props.accentColor.toString(16).padStart(6, '0')}` };
     }
-    return { backgroundColor: 'var(--accent)' };
+    return { backgroundColor: 'var(--color-brand)' };
 });
 
 const showNicknameLine = computed(
@@ -88,187 +79,108 @@ const showNicknameLine = computed(
         !!props.nickname &&
         !!props.username &&
         props.nickname !== props.username &&
-        props.nickname !== props.name,
+        props.nickname !== props.name
 );
 </script>
 
 <template>
-    <div :class="['user-card', { 'is-loading': loading }]">
-        <div :class="['banner', { 'skeleton-block': loading }]" :style="bannerStyle"></div>
+    <article class="card karyl-user-card" :aria-busy="loading ? 'true' : undefined">
+        <div :class="['card-media', 'karyl-user-card-banner', { skeleton: loading }]" :style="bannerStyle"></div>
 
-        <div class="avatar-wrap">
-            <UserAvatar
-                :src="avatarUrl"
-                :name="name"
-                :size="72"
-                :animate="avatarAnimate"
-                class="avatar-ring"
-            />
-        </div>
+        <UserAvatar
+            class="karyl-user-card-avatar"
+            :src="avatarUrl"
+            :name="name"
+            :size="72"
+            :animate="avatarAnimate"
+        />
 
-        <div class="body">
-            <template v-if="loading">
-                <div class="skeleton-line skeleton-block skeleton-name"></div>
-                <div class="skeleton-line skeleton-block skeleton-tag"></div>
-                <div class="skeleton-line skeleton-block skeleton-facts"></div>
-            </template>
+        <template v-if="loading">
+            <div class="card-header">
+                <span class="skeleton skeleton-text karyl-user-card-sk-name"></span>
+                <span class="skeleton skeleton-text karyl-user-card-sk-tag"></span>
+            </div>
+            <div class="card-body">
+                <span class="skeleton skeleton-text karyl-user-card-sk-facts"></span>
+            </div>
+        </template>
 
-            <template v-else>
-                <p v-if="error" class="error">{{ error }}</p>
+        <template v-else>
+            <p v-if="error" class="alert alert-danger" role="alert">{{ error }}</p>
 
-                <div class="headline">
-                    <span class="display-name">{{ name }}</span>
-                    <span v-if="isBot" class="bot-tag">BOT</span>
-                </div>
+            <header class="card-header">
+                <h3 class="card-title karyl-user-card-title">
+                    <span class="karyl-user-card-name">{{ name }}</span>
+                    <span v-if="isBot" class="badge badge-sm badge-ink">{{ botLabel }}</span>
+                </h3>
+                <p v-if="showNicknameLine" class="card-description karyl-user-card-nickname">{{ nickname }}</p>
+                <p v-if="username" class="card-description">
+                    @{{ username }}<template v-if="discriminator">#{{ discriminator }}</template>
+                </p>
+            </header>
 
-                <div v-if="showNicknameLine" class="nickname">
-                    {{ nickname }}
-                </div>
-
-                <div v-if="username" class="tagline">
-                    <span class="tag">@{{ username }}<span v-if="discriminator">#{{ discriminator }}</span></span>
-                </div>
-
-                <div v-if="$slots.facts" class="facts-slot">
-                    <slot name="facts" />
-                </div>
-
-                <div v-if="$slots.actions" class="actions">
-                    <slot name="actions" />
-                </div>
-
-                <div v-if="$slots.default" class="extra">
+            <div v-if="$slots.facts || $slots.default" class="card-body karyl-user-card-body">
+                <slot name="facts" />
+                <div v-if="$slots.default" class="karyl-user-card-extra">
                     <slot />
                 </div>
-            </template>
-        </div>
-    </div>
+            </div>
+
+            <footer v-if="$slots.actions" class="card-footer">
+                <slot name="actions" />
+            </footer>
+        </template>
+    </article>
 </template>
 
 <style scoped>
-.user-card {
+.karyl-user-card {
     width: 300px;
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
-    overflow: hidden;
+    max-width: 100%;
 }
 @media (max-width: 768px) {
-    .user-card {
+    .karyl-user-card {
         width: 100%;
-        border: none;
-        border-radius: 0;
-        box-shadow: none;
     }
 }
 
-.banner {
-    height: 102px;
-    background-size: cover;
+/* The banner: card-media at a 3 : 1 strip, the picture covering it. */
+.karyl-user-card-banner {
+    aspect-ratio: 3 / 1;
     background-position: center;
-    background-color: var(--accent);
+    background-size: cover;
 }
 
-.avatar-wrap {
-    position: relative;
-    margin-top: -32px;
-    margin-left: 14px;
-    width: 72px;
-    height: 72px;
-}
-:deep(.avatar-ring) {
-    border: 4px solid var(--bg-surface);
-    background: var(--bg-surface-2);
-    /* The 4px ring is part of the visual; UserAvatar's own background
-       is overridden so the ring colour doesn't bleed through on the
-       letter-fallback path. */
+/* The avatar sits over the banner's lower edge, ringed in the card's surface. */
+.karyl-user-card-avatar {
+    margin-block-start: calc(-36px - 1rem);
+    box-shadow: 0 0 0 4px var(--surface-color, var(--color-surface-raised));
 }
 
-.body {
-    padding: 0.2rem 0.9rem 0.9rem;
+.karyl-user-card-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-2xs);
+}
+.karyl-user-card-name {
+    overflow-wrap: anywhere;
+}
+.karyl-user-card-nickname {
+    color: var(--color-text-body);
+}
+
+.karyl-user-card-body {
     display: flex;
     flex-direction: column;
-    gap: 0.4rem;
+    gap: var(--spacing-sm);
+}
+.karyl-user-card-extra {
+    padding-block-start: var(--spacing-sm);
+    border-block-start: 1px solid var(--color-line-divider);
 }
 
-.headline {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    flex-wrap: wrap;
-}
-.display-name {
-    font-weight: 700;
-    font-size: 1.05rem;
-    color: var(--text-strong);
-    overflow-wrap: anywhere;
-}
-.bot-tag {
-    background: var(--accent);
-    color: var(--text-on-accent);
-    font-size: 0.65rem;
-    font-weight: 700;
-    padding: 1px 5px;
-    border-radius: 3px;
-    line-height: 1.2;
-}
-.nickname {
-    color: var(--text);
-    font-size: 0.9rem;
-    margin-top: -0.2rem;
-}
-.tagline {
-    color: var(--text-muted);
-    font-size: 0.85rem;
-}
-.tag {
-    overflow-wrap: anywhere;
-}
-
-.facts-slot {
-    margin-top: 0.3rem;
-}
-.actions {
-    margin-top: 0.5rem;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-}
-.extra {
-    margin-top: 0.4rem;
-    border-top: 1px solid var(--border);
-    padding-top: 0.5rem;
-    color: var(--text);
-    font-size: 0.85rem;
-}
-
-.skeleton-block {
-    background-color: var(--bg-surface-2);
-    background-image: linear-gradient(
-        90deg,
-        var(--bg-surface-2) 0%,
-        var(--bg-surface-hover, rgba(255, 255, 255, 0.08)) 50%,
-        var(--bg-surface-2) 100%
-    );
-    background-size: 200% 100%;
-    animation: skeleton-shimmer 1.2s linear infinite;
-}
-@keyframes skeleton-shimmer {
-    0% { background-position: 100% 0; }
-    100% { background-position: -100% 0; }
-}
-.skeleton-line {
-    height: 0.9rem;
-    border-radius: var(--radius-sm);
-}
-.skeleton-name { width: 55%; margin-top: 0.3rem; }
-.skeleton-tag { width: 35%; }
-.skeleton-facts { width: 70%; margin-top: 0.4rem; }
-
-.error {
-    color: var(--danger);
-    margin: 0.3rem 0;
-    font-size: 0.85rem;
-}
+.karyl-user-card-sk-name { width: 55%; }
+.karyl-user-card-sk-tag { width: 35%; }
+.karyl-user-card-sk-facts { width: 70%; }
 </style>

@@ -1,44 +1,40 @@
 /**
- * Spacing helpers for the layout primitives (Stack / Cluster / Spacer).
+ * Spacing for the layout primitives (Stack / Cluster / Spacer).
  *
- * `gap` and friends take a spacing-scale STEP (0–8, as a number or
- * string) which maps to the corresponding `--space-*` token defined in
- * tokens.css, or a raw CSS length (e.g. `"2px"`, `"1.5rem"`) as an
- * escape hatch. Keeping the scale in tokens.css means the whole app
- * shares one rhythm instead of 200 hand-picked gap values.
+ * `gap` takes a step of the Master CSS spacing scale (`4xs` … `5xl`, read from `--spacing-*`, which ui.css
+ * registers) or a raw CSS length as an escape hatch. One scale for the whole app, and it is Master UI's.
  */
 
-/** Steps that exist as `--space-N` tokens in tokens.css. */
-const STEPS = new Set(["0", "1", "2", "3", "4", "5", "6", "7", "8"]);
+export const SPACE_STEPS = ['4xs', '3xs', '2xs', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl'] as const;
+export type SpaceStep = (typeof SPACE_STEPS)[number];
 
-/** Resolve a gap/space prop to a CSS length: a scale step → `var(--space-N)`,
- *  anything else → the value verbatim (raw CSS length escape hatch). */
-export function resolveSpace(
-  value: string | number | undefined,
-  fallback = "0",
-): string {
-  if (value === undefined || value === null || value === "") return fallback;
+const STEPS = new Set<string>(SPACE_STEPS);
+
+/** Resolve a gap prop to a CSS length: a scale step → `var(--spacing-<step>)`, anything else verbatim. */
+export function resolveSpace(value: SpaceStep | (string & {}) | number | undefined, fallback = '0'): string {
+  if (value === undefined || value === null || value === '') return fallback;
   const s = String(value);
-  return STEPS.has(s) ? `var(--space-${s})` : s;
+  if (s === '0') return '0';
+  return STEPS.has(s) ? `var(--spacing-${s})` : s;
 }
 
-export type Align = "start" | "center" | "end" | "stretch" | "baseline";
-export type Justify = "start" | "center" | "end" | "between" | "around";
+export type Align = 'start' | 'center' | 'end' | 'stretch' | 'baseline';
+export type Justify = 'start' | 'center' | 'end' | 'between' | 'around';
 
 /** Friendly `align` prop → CSS `align-items` value. */
 export const ALIGN_ITEMS: Record<Align, string> = {
-  start: "flex-start",
-  center: "center",
-  end: "flex-end",
-  stretch: "stretch",
-  baseline: "baseline",
+  start: 'flex-start',
+  center: 'center',
+  end: 'flex-end',
+  stretch: 'stretch',
+  baseline: 'baseline',
 };
 
 /** Friendly `justify` prop → CSS `justify-content` value. */
 export const JUSTIFY_CONTENT: Record<Justify, string> = {
-  start: "flex-start",
-  center: "center",
-  end: "flex-end",
-  between: "space-between",
-  around: "space-around",
+  start: 'flex-start',
+  center: 'center',
+  end: 'flex-end',
+  between: 'space-between',
+  around: 'space-around',
 };

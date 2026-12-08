@@ -25,9 +25,10 @@ jobs:
       # packageManager field, so it stays in lockstep with local dev.
       - uses: pnpm/action-setup@v4
 
+      # The ui build (Master CSS compiler) needs Node 24; everything else stays on 22.
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ matrix.target == 'ui' && 24 || 22 }}
           cache: pnpm
 
       # .npmrc forces native modules (sqlite3, @discordjs/opus) to build
@@ -54,11 +55,13 @@ jobs:
           pnpm --filter @karyl-chan/plugin-wire build
           pnpm --filter @karyl-chan/plugin-wire test
 
-      - name: Typecheck & test ui
+      - name: Build, typecheck & test ui
         if: matrix.target == 'ui'
-        # @karyl-chan/ui ships raw .vue/.ts source (no build step), so its
-        # gate is vue-tsc plus the colocated vitest specs (jsdom).
+        # @karyl-chan/ui ships raw .vue/.ts source plus a precompiled
+        # stylesheet (dist/ui.css, dist/base.css from Master UI + karyl's
+        # theme); the gate is the CSS build, vue-tsc and the vitest specs.
         run: |
+          pnpm --filter @karyl-chan/ui build
           pnpm --filter @karyl-chan/ui typecheck
           pnpm --filter @karyl-chan/ui test
 

@@ -1,0 +1,288 @@
+<script setup lang="ts">
+import { ref } from 'vue';
+import {
+    AppItemCard,
+    AppMenu,
+    AppModal,
+    AppPopover,
+    AppSelectField,
+    AppTabs,
+    AppTextArea,
+    AppTextField,
+    AppToast,
+    Cluster,
+    GlobalConfirmDialog,
+    Stack,
+    UnreadPill,
+    UserAvatar,
+    UserCard,
+    UserItem,
+    createVirtualElementFromEvent,
+    useColorScheme,
+    useConfirm,
+    useToastStore,
+    type SelectOption,
+    type TabDef,
+    type VirtualElement
+} from '../src/index';
+
+const { colorScheme, setColorScheme } = useColorScheme();
+const toast = useToastStore();
+const { confirm } = useConfirm();
+
+const name = ref('');
+const notes = ref('');
+const fruit = ref<string | null>('apple');
+const channel = ref<number | null>(null);
+const fruits: SelectOption<string>[] = [
+    { value: 'apple', label: 'Apple' },
+    { value: 'banana', label: 'Banana' },
+    { value: 'cherry', label: 'Cherry', disabled: true }
+];
+const channels: SelectOption<number>[] = [
+    { value: 1, label: 'general', group: 'Text' },
+    { value: 2, label: 'random', group: 'Text' },
+    { value: 3, label: 'announcements', group: 'Text' },
+    { value: 4, label: 'Lounge', group: 'Voice' },
+    { value: 5, label: 'Music', group: 'Voice' }
+];
+
+const tab = ref('general');
+const sub = ref('profile');
+const pillTab = ref('day');
+const tabs: TabDef[] = [
+    { key: 'general', label: 'General' },
+    { key: 'behaviors', label: 'Behaviors' },
+    { key: 'plugins', label: 'Plugins' },
+    { key: 'disabled', label: 'Disabled', disabled: true }
+];
+const subTabs: TabDef[] = [
+    { key: 'profile', label: 'Profile' },
+    { key: 'security', label: 'Security' },
+    { key: 'sessions', label: 'Sessions' }
+];
+const pillTabs: TabDef[] = [
+    { key: 'day', label: 'Day' },
+    { key: 'week', label: 'Week' },
+    { key: 'month', label: 'Month' }
+];
+
+const expanded = ref(true);
+const expanded2 = ref(false);
+const modalOpen = ref(false);
+const popoverOpen = ref(false);
+const pointOpen = ref(false);
+const point = ref<VirtualElement | null>(null);
+
+function openAtPoint(event: MouseEvent) {
+    event.preventDefault();
+    point.value = createVirtualElementFromEvent(event);
+    pointOpen.value = true;
+}
+
+async function askDelete() {
+    const ok = await confirm({
+        title: 'Delete behavior?',
+        message: 'This removes the behavior and its triggers. It cannot be undone.',
+        confirmLabel: 'Delete',
+        confirmVariant: 'danger'
+    });
+    toast.show(ok ? 'Deleted' : 'Cancelled', ok ? 'success' : 'info');
+}
+</script>
+
+<template>
+    <main class="pg">
+        <header class="pg-head">
+            <h1>@karyl-chan/ui</h1>
+            <div class="segmented" role="group" aria-label="Color scheme">
+                <button
+                    v-for="s in (['light', 'system', 'dark'] as const)"
+                    :key="s"
+                    type="button"
+                    class="segmented-item"
+                    :aria-pressed="colorScheme === s"
+                    @click="setColorScheme(s)"
+                >{{ s }}</button>
+            </div>
+        </header>
+
+        <section class="pg-section">
+            <h2>Master UI classes (no component)</h2>
+            <Cluster gap="xs">
+                <button type="button" class="btn btn-primary">Primary</button>
+                <button type="button" class="btn">Default</button>
+                <button type="button" class="btn btn-quiet">Quiet</button>
+                <button type="button" class="btn btn-danger">Danger</button>
+                <button type="button" class="btn btn-primary" aria-busy="true">Saving</button>
+                <span class="badge">Badge</span>
+                <span class="badge badge-success">Success</span>
+                <span class="badge badge-warning">Warning</span>
+                <span class="badge badge-danger">Danger</span>
+                <label class="pg-inline"><input type="checkbox" class="switch" checked> Switch</label>
+            </Cluster>
+            <progress class="progress" value="40" max="100" aria-label="Progress"></progress>
+            <p>Text with a <a class="link" href="#">link</a> and <kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">K</kbd>.</p>
+        </section>
+
+        <section class="pg-section">
+            <h2>Fields</h2>
+            <div class="pg-grid">
+                <AppTextField v-model="name" label="Name" placeholder="Karyl" hint="Shown to other members." />
+                <AppTextField model-value="bad" label="With error" error="That name is taken." />
+                <AppTextArea v-model="notes" label="Notes" placeholder="Grows with its content" :rows="2" :max-rows="6" />
+                <AppSelectField v-model="fruit" :options="fruits" label="Native select" />
+                <AppSelectField v-model="channel" :options="channels" label="Filterable" placeholder="Pick a channel" filter />
+            </div>
+        </section>
+
+        <section class="pg-section">
+            <h2>Tabs</h2>
+            <AppTabs v-model="tab" v-model:sub-model-value="sub" :tabs="tabs" :sub-tabs="subTabs" label="Settings">
+                <p>Panel: {{ tab }} / {{ sub }}</p>
+            </AppTabs>
+            <AppTabs v-model="tab" v-model:sub-model-value="sub" :tabs="tabs" :sub-tabs="subTabs" sub-layout="sidebar">
+                <p>Sidebar panel: {{ sub }}</p>
+            </AppTabs>
+            <AppTabs v-model="pillTab" :tabs="pillTabs" variant="pill">
+                <p>Range: {{ pillTab }}</p>
+            </AppTabs>
+        </section>
+
+        <section class="pg-section">
+            <h2>Item cards</h2>
+            <Stack gap="xs">
+                <AppItemCard v-model:expanded="expanded" accent-bar="accent">
+                    <template #title>Welcome message</template>
+                    <template #trailing>
+                        <span class="badge badge-success">On</span>
+                        <input type="checkbox" class="switch" checked aria-label="Enabled">
+                    </template>
+                    <p>Sends a greeting when someone joins.</p>
+                    <template #footer>
+                        <button type="button" class="btn">Edit</button>
+                        <button type="button" class="btn btn-danger" @click="askDelete">Delete</button>
+                    </template>
+                </AppItemCard>
+                <AppItemCard v-model:expanded="expanded2" accent-bar="warn" disabled>
+                    <template #title>Disabled behavior with a long title that should end in an ellipsis on narrow screens</template>
+                    <p>Hidden body.</p>
+                </AppItemCard>
+            </Stack>
+        </section>
+
+        <section class="pg-section">
+            <h2>Overlays</h2>
+            <Cluster gap="xs">
+                <button type="button" class="btn" @click="modalOpen = true">Open modal</button>
+                <button type="button" class="btn" @click="askDelete">Confirm</button>
+                <AppPopover v-model:open="popoverOpen" drawer-title="Details">
+                    <template #trigger><button type="button" class="btn">Popover</button></template>
+                    <Stack gap="xs" class="pg-pop">
+                        <strong>Popover</strong>
+                        <p>Anchored to its trigger; light-dismisses.</p>
+                    </Stack>
+                </AppPopover>
+                <AppMenu>
+                    <template #trigger><button type="button" class="btn">Menu</button></template>
+                    <button type="button" class="menu-item" role="menuitem">Rename</button>
+                    <button type="button" class="menu-item" role="menuitem">Duplicate</button>
+                    <hr class="menu-separator">
+                    <button type="button" class="menu-item menu-item-danger" role="menuitem">Delete</button>
+                </AppMenu>
+                <button type="button" class="btn" @click="toast.show('Saved', 'success')">Toast success</button>
+                <button type="button" class="btn" @click="toast.show('Something failed', 'error')">Toast error</button>
+                <button type="button" class="btn" @click="toast.show('Stays until dismissed', 'warn', { duration: 0 })">Sticky toast</button>
+            </Cluster>
+            <div class="pg-point" @contextmenu="openAtPoint">Right-click here: a popover at the pointer</div>
+            <AppPopover v-model:open="pointOpen" :reference-el="point">
+                <p class="pg-pop">At the pointer.</p>
+            </AppPopover>
+        </section>
+
+        <section class="pg-section">
+            <h2>Users</h2>
+            <div class="pg-users">
+                <Stack gap="2xs" class="pg-list">
+                    <UserItem name="Karyl" subtitle="karyl#0001" is-bot interactive active>
+                        <template #trailing><UnreadPill :count="3" /></template>
+                    </UserItem>
+                    <UserItem name="Pecorine" subtitle="Hungry again" interactive>
+                        <template #trailing><UnreadPill :count="150" /></template>
+                    </UserItem>
+                    <UserItem name="Kokkoro" subtitle="Disabled row" interactive disabled />
+                    <UserItem name="Static row" subtitle="Not interactive" />
+                </Stack>
+                <UserCard name="Karyl" nickname="Karyl-chan" username="karyl" is-bot :accent-color="0x5865f2">
+                    <template #facts>
+                        <dl class="pg-facts"><dt>Joined</dt><dd>2024-01-01</dd></dl>
+                    </template>
+                    <template #actions>
+                        <button type="button" class="btn btn-primary">Send DM</button>
+                    </template>
+                </UserCard>
+                <UserCard name="Loading" loading />
+                <Cluster gap="xs" align="center">
+                    <UserAvatar name="Ame" :size="24" />
+                    <UserAvatar name="Bo" :size="40" />
+                    <UserAvatar name="雪" :size="56" alt="雪" />
+                    <UserAvatar src="https://example.invalid/broken.png" name="Broken" :size="40" />
+                </Cluster>
+            </div>
+        </section>
+
+        <AppModal
+            :visible="modalOpen"
+            title="Edit behavior"
+            description="Changes apply to every server."
+            @close="modalOpen = false"
+        >
+            <Stack gap="sm">
+                <AppTextField v-model="name" label="Name" />
+                <AppSelectField v-model="fruit" :options="fruits" label="Fruit" />
+            </Stack>
+            <template #footer>
+                <button type="button" class="btn" @click="modalOpen = false">Cancel</button>
+                <button type="button" class="btn btn-primary" @click="modalOpen = false">Save</button>
+            </template>
+        </AppModal>
+
+        <GlobalConfirmDialog />
+        <AppToast />
+    </main>
+</template>
+
+<style>
+.pg {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: var(--spacing-xl) var(--spacing-md);
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-2xl);
+}
+.pg-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-md);
+}
+.pg h1 { margin: 0; font-size: var(--font-size-display, 1.5rem); color: var(--color-text-strong); }
+.pg h2 { margin: 0 0 var(--spacing-sm); font-size: var(--font-size-title); color: var(--color-text-strong); }
+.pg-section { display: flex; flex-direction: column; gap: var(--spacing-md); }
+.pg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--spacing-md); align-items: start; }
+.pg-inline { display: inline-flex; align-items: center; gap: var(--spacing-xs); }
+.pg-pop { padding: var(--spacing-sm); max-width: 16rem; margin: 0; }
+.pg-point {
+    padding: var(--spacing-lg);
+    border: 1px dashed var(--color-line-strong);
+    border-radius: var(--radius-control);
+    color: var(--color-text-muted);
+    text-align: center;
+}
+.pg-users { display: flex; flex-wrap: wrap; gap: var(--spacing-lg); align-items: flex-start; }
+.pg-list { width: 280px; }
+.pg-facts { display: grid; grid-template-columns: auto 1fr; gap: var(--spacing-2xs) var(--spacing-sm); margin: 0; }
+.pg-facts dt { color: var(--color-text-muted); }
+.pg-facts dd { margin: 0; }
+</style>

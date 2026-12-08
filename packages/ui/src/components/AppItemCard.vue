@@ -1,41 +1,31 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Icon } from '@iconify/vue';
+import ChevronRightIcon from '@master/icons-vue/native/16/soft/chevron-right';
 
 /**
- * List-item card with an expandable body — the shared chrome that
- * BehaviorCard and PluginCard each re-implemented (and that PluginCard
- * was the uglier of the two, with a hand-rolled menu and no source
- * stripe).
+ * AppItemCard — a list-item card that expands, on Master UI's `card` (`card-flat`, for cards in a list).
  *
- * The component owns:
- *   - Outer card border + radius + background.
- *   - Optional left-edge accent stripe (`accentBar` prop).
- *   - The header row that holds:
- *       - `#leading` slot   (drag handle / lock icon, no click semantics)
- *       - The expand button — chevron + `#title` slot, click toggles `expanded`
- *       - `#trailing` slot  (badges / toggles / menus)
- *   - The body container that mounts the default slot when expanded.
- *   - Disabled-style strikethrough on the title when `disabled` is true.
+ * The card's header row holds:
+ *   - `#leading`  (a drag handle, a lock icon; no click semantics)
+ *   - the expand button: a chevron and the `#title` slot, which toggles `expanded`
+ *   - `#trailing` (badges, a switch, a menu), as the header's `card-action`
+ * Expanded, the default slot is the `card-body` and `#footer` the `card-footer`.
  *
- * Everything domain-specific (which badge to show, whether to include a
- * toggle, what's in the form) stays at the caller. This deliberately
- * does NOT take an `enabled` prop or render an internal toggle — those
- * are call-site decisions, and forcing them into the API would push
- * BehaviorCard's protected-system rules and PluginCard's per-status
- * delete-only menu logic up into ui.
+ * karyl's own parts: an optional accent stripe on the start edge (`accentBar`, by tone or a CSS colour) to
+ * mark a source or a kind, and `disabled`, which strikes the title through in muted ink.
+ *
+ * Domain decisions (which badge, whether there is a switch) stay with the caller.
  */
-
 export type AccentBarTone = 'neutral' | 'accent' | 'success' | 'warn' | 'danger';
 
 const props = withDefaults(defineProps<{
     /** Controlled expansion. Pair with `@update:expanded`. */
     expanded?: boolean;
-    /** Strike-through + muted title — used by BehaviorCard when off. */
+    /** Strike-through, muted title. */
     disabled?: boolean;
-    /** Left-edge 3px accent stripe. Use to indicate source / kind. */
+    /** Accent stripe on the start edge, by tone. */
     accentBar?: AccentBarTone | null;
-    /** Custom CSS colour for `accentBar` — overrides the tone palette. */
+    /** A CSS colour for the stripe; overrides the tone. */
     accentBarColor?: string;
 }>(), {
     expanded: false,
@@ -46,23 +36,19 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
     (e: 'update:expanded', value: boolean): void;
-    /** Fired regardless of who owns the expanded state. */
+    /** Fired whoever owns the expanded state. */
     (e: 'toggle', next: boolean): void;
 }>();
 
-const rootClass = computed(() => [
-    'app-item-card',
-    {
-        'app-item-card--disabled': props.disabled,
-        'app-item-card--bar': !!props.accentBar || !!props.accentBarColor
-    }
-]);
+const BAR: Record<AccentBarTone, string> = {
+    neutral: 'var(--color-line-mark)',
+    accent: 'var(--color-brand)',
+    success: 'var(--color-success)',
+    warn: 'var(--color-warning)',
+    danger: 'var(--color-danger)'
+};
 
-const barStyle = computed(() => {
-    if (props.accentBarColor) return { background: props.accentBarColor };
-    if (!props.accentBar) return undefined;
-    return { background: `var(--app-item-card-bar-${props.accentBar})` };
-});
+const bar = computed(() => props.accentBarColor || (props.accentBar ? BAR[props.accentBar] : ''));
 
 function toggle(): void {
     const next = !props.expanded;
@@ -72,145 +58,111 @@ function toggle(): void {
 </script>
 
 <template>
-    <article :class="rootClass">
-        <div v-if="accentBar || accentBarColor" class="app-item-card__bar" :style="barStyle" aria-hidden="true"></div>
-        <div class="app-item-card__inner">
-            <header class="app-item-card__head" :class="{ 'app-item-card__head--has-body': expanded }">
-                <div v-if="$slots.leading" class="app-item-card__leading">
-                    <slot name="leading" />
-                </div>
-                <button
-                    type="button"
-                    class="app-item-card__expander"
-                    :aria-expanded="expanded"
-                    @click="toggle"
-                >
-                    <Icon
-                        :icon="expanded ? 'material-symbols:expand-less-rounded' : 'material-symbols:expand-more-rounded'"
-                        width="18"
-                        height="18"
-                        class="app-item-card__chevron"
-                    />
-                    <span class="app-item-card__title">
-                        <slot name="title" />
-                    </span>
-                </button>
-                <div v-if="$slots.trailing" class="app-item-card__trailing">
-                    <slot name="trailing" />
-                </div>
-            </header>
-            <div v-if="expanded" class="app-item-card__body">
-                <slot />
-                <footer v-if="$slots.footer" class="app-item-card__footer">
-                    <slot name="footer" />
-                </footer>
+    <article
+        :class="['card', 'card-flat', 'karyl-item-card', { 'karyl-item-card-disabled': disabled, 'karyl-item-card-bar': !!bar }]"
+        :style="bar ? { '--karyl-item-card-bar': bar } : undefined"
+    >
+        <header class="card-header karyl-item-card-head">
+            <div v-if="$slots.leading" class="karyl-item-card-leading">
+                <slot name="leading" />
             </div>
+            <button
+                type="button"
+                class="karyl-item-card-toggle"
+                :aria-expanded="expanded"
+                @click="toggle"
+            >
+                <ChevronRightIcon class="icon karyl-item-card-chevron" aria-hidden="true" />
+                <span class="card-title">
+                    <slot name="title" />
+                </span>
+            </button>
+            <div v-if="$slots.trailing" class="card-action karyl-item-card-trailing">
+                <slot name="trailing" />
+            </div>
+        </header>
+        <div v-if="expanded" class="card-body">
+            <slot />
         </div>
+        <footer v-if="expanded && $slots.footer" class="card-footer">
+            <slot name="footer" />
+        </footer>
     </article>
 </template>
 
 <style scoped>
-.app-item-card {
-    /* Bar tone palette — sourced from semantic tokens so themes flow through. */
-    --app-item-card-bar-neutral: var(--text-muted);
-    --app-item-card-bar-accent: var(--accent);
-    --app-item-card-bar-success: var(--success-text);
-    --app-item-card-bar-warn: var(--warn-text);
-    --app-item-card-bar-danger: var(--danger);
-
-    display: flex;
-    flex-direction: row;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-base);
-    background: var(--bg-surface);
-    overflow: hidden;
+/* The stripe: a bar inside the start edge, clipped by the card's corners. */
+.karyl-item-card-bar {
+    overflow: clip;
 }
-.app-item-card--disabled .app-item-card__title {
-    color: var(--text-muted);
-    text-decoration: line-through;
-}
-
-.app-item-card__bar {
+.karyl-item-card-bar::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
     width: 3px;
-    flex-shrink: 0;
-    border-radius: var(--radius-base) 0 0 var(--radius-base);
+    background: var(--karyl-item-card-bar);
 }
 
-.app-item-card__inner {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-}
-
-.app-item-card__head {
+/* One row: leading, the expand button taking the room, then the trailing controls. */
+.karyl-item-card-head {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.45rem 0.75rem 0.45rem 0.4rem;
-    background: var(--bg-page);
-    border-bottom: 1px solid transparent;
+    gap: var(--spacing-xs);
 }
-.app-item-card__head--has-body {
-    border-bottom-color: var(--border);
-}
-
-.app-item-card__leading {
-    display: inline-flex;
-    align-items: center;
+.karyl-item-card-leading,
+.karyl-item-card-trailing {
+    display: flex;
     flex-shrink: 0;
+    align-items: center;
+    gap: var(--spacing-xs);
+}
+.karyl-item-card-trailing {
+    margin-inline-start: auto;
 }
 
-.app-item-card__expander {
-    flex: 1;
+/* The expand button is the title row: no chrome of its own, the card's title type. */
+.karyl-item-card-toggle {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--spacing-2xs);
     min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
     background: none;
-    border: none;
-    text-align: left;
-    cursor: pointer;
-    color: var(--text);
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.25rem 0.1rem;
-    overflow: hidden;
+    color: inherit;
     font: inherit;
+    text-align: start;
+    cursor: pointer;
 }
-.app-item-card__expander:hover { color: var(--text-strong); }
-.app-item-card__expander:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -1px;
-    border-radius: var(--radius-sm);
+.karyl-item-card-toggle:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    border-radius: var(--radius-chip);
 }
-.app-item-card__chevron {
-    color: var(--text-muted);
-    flex-shrink: 0;
-}
-.app-item-card__title {
-    flex: 1;
+.karyl-item-card-toggle .card-title {
     min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
     overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.app-item-card__trailing {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
+.karyl-item-card-chevron {
     flex-shrink: 0;
+    color: var(--color-text-muted);
+    transition: rotate var(--duration-quick) var(--easing-glide);
+}
+.karyl-item-card-toggle[aria-expanded='true'] .karyl-item-card-chevron {
+    rotate: 90deg;
+}
+.karyl-item-card-toggle:dir(rtl) .karyl-item-card-chevron {
+    scale: -1 1;
 }
 
-.app-item-card__body {
-    padding: 0.75rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-}
-.app-item-card__footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.5rem;
+.karyl-item-card-disabled .card-title {
+    color: var(--color-text-disabled);
+    text-decoration: line-through;
 }
 </style>

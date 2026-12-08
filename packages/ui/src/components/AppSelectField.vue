@@ -1,260 +1,361 @@
 <script setup lang="ts" generic="V extends string | number | null">
-import { computed, nextTick, ref, watch } from 'vue';
-import AppSelect from './AppSelect.vue';
-import type { Placement } from '../composables/use-popover';
-import type { DrawerPlacement } from '../composables/use-drawer';
+import { computed, ref, useId, watch, watchEffect } from 'vue';
+import ChevronDownIcon from '@master/icons-vue/native/16/soft/chevron-down';
+import SearchIcon from '@master/icons-vue/native/16/soft/search';
+import { combobox } from '@master/ui/behaviors/combobox.js';
+import { command } from '@master/ui/behaviors/command.js';
+import { useBreakpoint } from '../composables/use-breakpoint';
+import AppModal from './AppModal.vue';
 
 /**
- * Drop-in replacement for native `<select>` built on AppSelect, so the
- * picker honours the same viewport-aware popover/drawer split the rest
- * of the admin surface uses. Owns:
- * - A value-model (`v-model`).
- * - A trigger button styled to match form inputs.
- * - The flat / grouped option list rendering.
- * - Optional in-dropdown filter (off by default) for long option lists.
+ * AppSelectField — pick one value from a list, on Master UI's native controls.
  *
- * `options` accepts either `{ value, label }[]` (flat) or items with a
- * `group` field (header pulled from the unique non-null group strings,
- * preserving first-seen order).
+ * - Default: a native `<select class="select">`. The browser owns the list, the keys and, on a phone, its own
+ *   picker; where `appearance: base-select` is supported Master UI draws the list in its own material.
+ *   Grouped options become `<optgroup>`s.
+ * - `filter`: a Master UI `combobox` — a text field that filters a `listbox` as you type, driven by Master
+ *   UI's combobox behavior. For long lists. On a phone-sized viewport it is a select-like button that opens a
+ *   sheet (AppModal) holding the search field over the list — Master UI's command palette interior, driven
+ *   by its `command` behavior — so the list has the screen instead of a dropdown under the keyboard.
  *
- * Labels are passed in as props with English defaults — this component
- * does not depend on vue-i18n.
+ * What this adds over the bare controls: values of any type (strings, numbers, null) — the controls carry
+ * an option's index and this component maps it back — and grouping from a `group` field on each option.
+ *
+ * With `label` the control is wrapped in a Master UI `field` that names it; otherwise name it with
+ * `ariaLabel` (or a `<label for>` of your own via the forwarded `id`).
  */
 export interface SelectOption<V> {
     value: V;
     label: string;
     group?: string | null;
+    disabled?: boolean;
 }
+
+defineOptions({ inheritAttrs: false });
 
 const props = withDefaults(defineProps<{
     modelValue: V;
     options: SelectOption<V>[];
+    /** Shown while no option is chosen. */
     placeholder?: string;
     disabled?: boolean;
-    placement?: Placement;
-    drawerPlacement?: DrawerPlacement;
-    drawerTitle?: string;
-    /** Show a search box at the top of the dropdown. Default: false. */
+    /** Visible label: wraps the control in a Master UI `field`. */
+    label?: string;
+    /** Accessible name when there is no visible label. */
+    ariaLabel?: string;
+    /** Use a filtering combobox instead of the native select. */
     filter?: boolean;
-    /** Placeholder for the filter input. */
-    filterPlaceholder?: string;
-    /** Text shown when filter yields no matches. */
+    /** Accessible name of the combobox's toggle button. */
+    toggleLabel?: string;
+    /** What the combobox's list says when nothing matches. */
     noMatchesLabel?: string;
+    /** Heading of the phone sheet; falls back to `label`, then `placeholder`. */
+    drawerTitle?: string;
+    /** Placeholder of the phone sheet's search field. */
+    filterPlaceholder?: string;
+    id?: string;
 }>(), {
     placeholder: '',
     disabled: false,
-    placement: 'bottom-start',
-    drawerPlacement: 'bottom',
-    drawerTitle: '',
+    label: '',
+    ariaLabel: undefined,
     filter: false,
+    toggleLabel: 'Show options',
+    noMatchesLabel: 'No matches',
+    drawerTitle: '',
     filterPlaceholder: 'Search',
-    noMatchesLabel: 'No matches'
+    id: undefined
 });
 
 const emit = defineEmits<{
     (e: 'update:modelValue', value: V): void;
 }>();
 
-const isOpen = ref(false);
-const filterText = ref('');
-const filterInputRef = ref<HTMLInputElement | null>(null);
+const generated = useId();
+const controlId = computed(() => props.id ?? generated);
+const listId = `${generated}-list`;
 
-const selected = computed(() =>
-    props.options.find(o => o.value === props.modelValue) ?? null
-);
-
-// When the filter is on, narrow the option list by case-insensitive
-// substring match against the label. Group headers fall away naturally
-// because the grouping pass below only emits a header when at least
-// one option in that group survives the filter.
-const filteredOptions = computed(() => {
-    if (!props.filter) return props.options;
-    const needle = filterText.value.trim().toLowerCase();
-    if (!needle) return props.options;
-    return props.options.filter(o => o.label.toLowerCase().includes(needle));
-});
+const selectedIndex = computed(() => props.options.findIndex((option) => option.value === props.modelValue));
 
 interface Group {
     label: string | null;
-    items: SelectOption<V>[];
+    items: { option: SelectOption<V>; index: number }[];
 }
 const groups = computed<Group[]>(() => {
     const out: Group[] = [];
     const byKey = new Map<string, Group>();
-    for (const opt of filteredOptions.value) {
-        const key = opt.group ?? '';
-        let g = byKey.get(key);
-        if (!g) {
-            g = { label: opt.group ?? null, items: [] };
-            byKey.set(key, g);
-            out.push(g);
+    props.options.forEach((option, index) => {
+        const key = option.group ?? '';
+        let group = byKey.get(key);
+        if (!group) {
+            group = { label: option.group ?? null, items: [] };
+            byKey.set(key, group);
+            out.push(group);
         }
-        g.items.push(opt);
-    }
+        group.items.push({ option, index });
+    });
     return out;
 });
 
-const hasGroups = computed(() => groups.value.some(g => g.label !== null));
-const noMatches = computed(() => props.filter && filteredOptions.value.length === 0);
+function pick(index: number) {
+    const option = props.options[index];
+    if (option && option.value !== props.modelValue) emit('update:modelValue', option.value);
+}
 
-// Reset filter on close so the next open starts fresh; auto-focus the
-// filter input on open so the user can type immediately.
-watch(isOpen, (open) => {
-    if (!open) {
-        filterText.value = '';
-    } else if (props.filter) {
-        nextTick(() => filterInputRef.value?.focus());
-    }
+function onSelectChange(event: Event) {
+    const raw = (event.target as HTMLSelectElement).value;
+    if (raw !== '') pick(Number(raw));
+}
+
+// ── Combobox (filter) ────────────────────────────────────────────────
+const comboRoot = ref<HTMLElement | null>(null);
+let handle: ReturnType<typeof combobox> | null = null;
+
+watchEffect((onCleanup) => {
+    const root = comboRoot.value;
+    if (!root) return;
+    const attached = combobox(root);
+    handle = attached;
+    attached.value = selectedIndex.value >= 0 ? String(selectedIndex.value) : null;
+    onCleanup(() => {
+        attached();
+        if (handle === attached) handle = null;
+    });
+}, { flush: 'post' });
+
+watch(selectedIndex, (index) => {
+    if (handle) handle.value = index >= 0 ? String(index) : null;
+}, { flush: 'post' });
+
+function onComboChange() {
+    const value = handle?.value;
+    if (typeof value === 'string') pick(Number(value));
+}
+
+// ── Phone sheet (filter on a phone) ──────────────────────────────────
+const { isMobile } = useBreakpoint();
+const sheet = computed(() => props.filter && isMobile.value);
+const sheetOpen = ref(false);
+const sheetModal = ref<InstanceType<typeof AppModal> | null>(null);
+const sheetList = ref<HTMLElement | null>(null);
+const selectedLabel = computed(() => props.options[selectedIndex.value]?.label ?? '');
+const sheetTitle = computed(() => props.drawerTitle || props.label || props.placeholder || props.ariaLabel || '');
+
+// The command behavior filters the list as the reader types, moves the active option with the arrows, and
+// closes the dialog when an option is clicked (AppModal reports that as `close`). Its parts mount with the
+// open sheet, so it attaches each time the sheet opens.
+watchEffect((onCleanup) => {
+    const dialog = sheetModal.value?.dialog as HTMLDialogElement | null | undefined;
+    if (!dialog || !sheetList.value) return;
+    onCleanup(command(dialog, { shortcut: false }));
+}, { flush: 'post' });
+
+watch(sheet, (on) => {
+    if (!on) sheetOpen.value = false;
 });
 
-function pick(value: V) {
-    emit('update:modelValue', value);
-    isOpen.value = false;
+function onSheetPick(index: number) {
+    if (props.options[index]?.disabled) return;
+    pick(index);
 }
 </script>
 
 <template>
-    <AppSelect
-        v-model:open="isOpen"
-        :placement="placement"
-        :drawer-placement="drawerPlacement"
-        :drawer-title="drawerTitle || placeholder"
-        :close-on-item-click="!filter"
-    >
-        <template #trigger>
-            <button type="button" class="select-trigger" :disabled="disabled">
-                <span class="label" :class="{ placeholder: !selected }">
-                    {{ selected?.label ?? placeholder }}
-                </span>
-                <span class="chevron" :class="{ open: isOpen }">›</span>
-            </button>
-        </template>
+    <div :class="label ? 'field' : 'karyl-select-bare'">
+        <label v-if="label" :for="controlId">{{ label }}</label>
 
-        <div v-if="filter" class="filter-bar" @click.stop>
-            <input
-                ref="filterInputRef"
-                v-model="filterText"
-                type="text"
-                class="filter-input"
-                :placeholder="filterPlaceholder"
-            />
-        </div>
-        <ul class="select-list">
-            <template v-if="noMatches">
-                <li class="empty">{{ noMatchesLabel }}</li>
-            </template>
-            <template v-else-if="hasGroups">
-                <template v-for="(g, gi) in groups" :key="gi">
-                    <li v-if="g.label !== null" class="group-head">{{ g.label }}</li>
-                    <li
-                        v-for="opt in g.items"
-                        :key="String(opt.value) + '|' + opt.label"
-                        :class="['option', { active: opt.value === modelValue, indented: g.label !== null }]"
-                        @click="pick(opt.value)"
-                    >{{ opt.label }}</li>
+        <select
+            v-if="!filter"
+            :id="controlId"
+            class="select"
+            :value="selectedIndex >= 0 ? String(selectedIndex) : ''"
+            :disabled="disabled"
+            :aria-label="label ? undefined : ariaLabel"
+            v-bind="$attrs"
+            @change="onSelectChange"
+        >
+            <option v-if="selectedIndex < 0" class="select-option" value="" disabled>{{ placeholder }}</option>
+            <template v-for="(group, gi) in groups" :key="gi">
+                <optgroup v-if="group.label !== null" :label="group.label">
+                    <option
+                        v-for="item in group.items"
+                        :key="item.index"
+                        class="select-option"
+                        :value="String(item.index)"
+                        :disabled="item.option.disabled"
+                    >{{ item.option.label }}</option>
+                </optgroup>
+                <template v-else>
+                    <option
+                        v-for="item in group.items"
+                        :key="item.index"
+                        class="select-option"
+                        :value="String(item.index)"
+                        :disabled="item.option.disabled"
+                    >{{ item.option.label }}</option>
                 </template>
             </template>
-            <template v-else>
-                <li
-                    v-for="opt in filteredOptions"
-                    :key="String(opt.value) + '|' + opt.label"
-                    :class="['option', { active: opt.value === modelValue }]"
-                    @click="pick(opt.value)"
-                >{{ opt.label }}</li>
-            </template>
-        </ul>
-    </AppSelect>
+        </select>
+
+        <button
+            v-else-if="sheet"
+            :id="controlId"
+            type="button"
+            :class="['select', 'karyl-select-trigger', { 'karyl-select-empty': selectedIndex < 0 }]"
+            aria-haspopup="dialog"
+            :aria-expanded="sheetOpen ? 'true' : 'false'"
+            :aria-label="label ? undefined : ariaLabel"
+            :disabled="disabled"
+            v-bind="$attrs"
+            @click="sheetOpen = true"
+        >{{ selectedIndex >= 0 ? selectedLabel : placeholder }}</button>
+
+        <div v-else ref="comboRoot" class="combobox" v-bind="$attrs">
+            <div class="input-group">
+                <input
+                    :id="controlId"
+                    class="input-group-field"
+                    role="combobox"
+                    aria-expanded="false"
+                    :aria-controls="listId"
+                    aria-autocomplete="list"
+                    autocomplete="off"
+                    :aria-label="label ? undefined : ariaLabel"
+                    :placeholder="placeholder"
+                    :disabled="disabled"
+                    @change="onComboChange"
+                >
+                <button type="button" class="combobox-toggle" tabindex="-1" :aria-label="toggleLabel" :disabled="disabled">
+                    <ChevronDownIcon class="icon" aria-hidden="true" />
+                </button>
+            </div>
+            <div :id="listId" popover="manual" class="listbox" role="listbox" :aria-label="label || ariaLabel">
+                <template v-for="(group, gi) in groups" :key="gi">
+                    <div
+                        v-if="group.label !== null"
+                        class="listbox-group"
+                        role="group"
+                        :aria-labelledby="`${listId}-group-${gi}`"
+                    >
+                        <div :id="`${listId}-group-${gi}`" class="listbox-label">{{ group.label }}</div>
+                        <div
+                            v-for="item in group.items"
+                            :id="`${listId}-${item.index}`"
+                            :key="item.index"
+                            class="listbox-option"
+                            role="option"
+                            :data-value="String(item.index)"
+                            :aria-checked="item.index === selectedIndex ? 'true' : 'false'"
+                            :aria-disabled="item.option.disabled || undefined"
+                        >{{ item.option.label }}</div>
+                    </div>
+                    <template v-else>
+                        <div
+                            v-for="item in group.items"
+                            :id="`${listId}-${item.index}`"
+                            :key="item.index"
+                            class="listbox-option"
+                            role="option"
+                            :data-value="String(item.index)"
+                            :aria-checked="item.index === selectedIndex ? 'true' : 'false'"
+                            :aria-disabled="item.option.disabled || undefined"
+                        >{{ item.option.label }}</div>
+                    </template>
+                </template>
+                <div class="listbox-empty">{{ noMatchesLabel }}</div>
+            </div>
+        </div>
+
+        <AppModal
+            v-if="sheet"
+            ref="sheetModal"
+            :visible="sheetOpen"
+            :title="sheetTitle"
+            class="karyl-select-sheet"
+            @close="sheetOpen = false"
+        >
+            <label class="command-search">
+                <SearchIcon class="icon" aria-hidden="true" />
+                <input
+                    class="command-input"
+                    type="search"
+                    role="combobox"
+                    aria-expanded="true"
+                    :aria-controls="`${listId}-sheet`"
+                    aria-autocomplete="list"
+                    autocomplete="off"
+                    :aria-label="filterPlaceholder"
+                    :placeholder="filterPlaceholder"
+                    autofocus
+                >
+            </label>
+            <div :id="`${listId}-sheet`" ref="sheetList" class="listbox command-list" role="listbox" :aria-label="sheetTitle">
+                <template v-for="(group, gi) in groups" :key="gi">
+                    <div
+                        v-if="group.label !== null"
+                        class="listbox-group"
+                        role="group"
+                        :aria-labelledby="`${listId}-sheet-group-${gi}`"
+                    >
+                        <div :id="`${listId}-sheet-group-${gi}`" class="listbox-label">{{ group.label }}</div>
+                        <div
+                            v-for="item in group.items"
+                            :id="`${listId}-sheet-${item.index}`"
+                            :key="item.index"
+                            class="listbox-option"
+                            role="option"
+                            :aria-checked="item.index === selectedIndex ? 'true' : 'false'"
+                            :aria-disabled="item.option.disabled || undefined"
+                            @click="onSheetPick(item.index)"
+                        >{{ item.option.label }}</div>
+                    </div>
+                    <template v-else>
+                        <div
+                            v-for="item in group.items"
+                            :id="`${listId}-sheet-${item.index}`"
+                            :key="item.index"
+                            class="listbox-option"
+                            role="option"
+                            :aria-checked="item.index === selectedIndex ? 'true' : 'false'"
+                            :aria-disabled="item.option.disabled || undefined"
+                            @click="onSheetPick(item.index)"
+                        >{{ item.option.label }}</div>
+                    </template>
+                </template>
+                <div class="listbox-empty">{{ noMatchesLabel }}</div>
+            </div>
+        </AppModal>
+    </div>
 </template>
 
 <style scoped>
-.select-trigger {
-    display: flex;
-    width: 100%;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.4rem 0.55rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--bg-surface);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.9rem;
-    cursor: pointer;
-    text-align: left;
-    min-width: 0;
+/* Without a label the wrapper stays out of the caller's layout. */
+.karyl-select-bare {
+    display: contents;
 }
-.select-trigger:hover:not(:disabled) { background: var(--bg-surface-hover); }
-.select-trigger:disabled { opacity: 0.55; cursor: not-allowed; }
-.select-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.label {
-    flex: 1;
+
+/* The phone trigger: a button drawn as Master UI's select, its text on one line. */
+.karyl-select-trigger {
+    display: block;
+    width: 100%;
     overflow: hidden;
-    text-overflow: ellipsis;
+    text-align: start;
     white-space: nowrap;
 }
-.label.placeholder { color: var(--text-muted); }
-.chevron {
-    flex-shrink: 0;
-    color: var(--text-muted);
-    transition: transform var(--transition-base);
-    transform: rotate(90deg);
-    font-size: 0.95rem;
+.karyl-select-empty {
+    color: var(--color-text-muted);
 }
-.chevron.open { transform: rotate(270deg); }
+</style>
 
-.filter-bar {
-    padding: 0.4rem 0.5rem;
-    border-bottom: 1px solid var(--border);
-    background: var(--bg-surface);
-    position: sticky;
-    top: 0;
-    z-index: 1;
-}
-.filter-input {
-    width: 100%;
-    padding: 0.35rem 0.5rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--bg-surface);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.88rem;
-    box-sizing: border-box;
-}
-.filter-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-
-.select-list {
-    list-style: none;
-    margin: 0;
-    padding: 0.25rem 0;
-    overflow-y: auto;
-    max-height: 320px;
-}
-.option {
-    padding: 0.45rem 0.85rem;
-    cursor: pointer;
-    font-size: 0.88rem;
-    color: var(--text);
+<style>
+/* The sheet: the search row and the list run to its edges, as in Master UI's command palette. */
+.karyl-select-sheet .dialog-body {
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    padding: 0;
 }
-.option:hover { background: var(--bg-surface-hover); }
-.option.active { background: var(--bg-surface-active); font-weight: 500; }
-.option.indented { padding-left: 1.5rem; }
-.empty {
-    padding: 0.6rem 0.85rem;
-    color: var(--text-muted);
-    font-size: 0.85rem;
-    text-align: center;
-}
-.group-head {
-    padding: 0.4rem 0.85rem 0.2rem;
-    font-size: 0.72rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--text-muted);
-}
-@media (max-width: 768px) {
-    .select-list { max-height: none; }
+.karyl-select-sheet .command-list {
+    max-height: none;
+    overflow: auto;
 }
 </style>

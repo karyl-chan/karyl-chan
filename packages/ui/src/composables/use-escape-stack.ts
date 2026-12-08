@@ -1,14 +1,15 @@
-import { nanoid } from 'nanoid'
+import { escapeOwnedByTopLayer } from '../lib/top-layer'
 
 type EscapeCallback = () => void
 
 interface StackEntry {
-    id: string
+    id: number
     callback: EscapeCallback | null
 }
 
 const stacks = new Map<string, StackEntry[]>()
 let listenerInstalled = false
+let nextId = 0
 
 function ensureListener() {
     if (listenerInstalled) return
@@ -16,6 +17,9 @@ function ensureListener() {
 
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return
+        // A modal dialog or an auto popover (AppModal, AppPopover, AppMenu) closes itself on Escape; leave
+        // the key to the browser so the topmost one closes, not a layer under it.
+        if (escapeOwnedByTopLayer()) return
 
         for (const [, entries] of stacks) {
             // 從頂端往下找第一個有 callback 的
@@ -33,10 +37,10 @@ function ensureListener() {
 }
 
 /**
- * 統一的 overlay escape 管理
+ * Escape 管理，給不在 top layer 的自製 overlay（側欄、全螢幕檢視…）。
  *
- * 所有 overlay（usePopover、NuModal）共用同一個 escape stack，
- * 按 Escape 時只有最頂層的 overlay 會被關閉。
+ * 同一 stack 中按 Escape 只關最頂層那個。AppModal / AppPopover / AppMenu 走原生 `<dialog>` 與
+ * `popover`，由瀏覽器處理 Escape，不在這個 stack 裡；它們開著時這裡不搶 Escape。
  *
  * @param target - stack 分組 key（通常為 'overlay'）
  */
@@ -45,7 +49,7 @@ export const useEscapeStack = (target = 'overlay') => {
         stacks.set(target, [])
     }
 
-    const id = nanoid()
+    const id = ++nextId
     const stack = stacks.get(target)!
 
     /**
@@ -59,17 +63,13 @@ export const useEscapeStack = (target = 'overlay') => {
         ensureListener()
     }
 
-    /**
-     * 從 stack 移除
-     */
+    /** 從 stack 移除 */
     const unregister = () => {
         const idx = stack.findIndex(e => e.id === id)
         if (idx !== -1) stack.splice(idx, 1)
     }
 
-    /**
-     * 取得目前 stack 中的註冊數量（用於判斷是否需要解鎖 body scroll 等）
-     */
+    /** 目前 stack 中的註冊數量 */
     const getStackSize = () => stack.length
 
     return {

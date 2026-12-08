@@ -87,18 +87,19 @@ karyl 的藍紫色因此出現在品牌按鈕、焦點框、品牌文字；這�
 | `AppConfirmDialog`、`GlobalConfirmDialog`、`useConfirm` | `dialog dialog-sm` | Promise 式確認、`loading` / `error` / `progress`、載入中不可關閉 |
 | `AppPopover` | `<div popover class="popover">` + anchor positioning | `v-model:open`、外部 `referenceEl`（元素或虛擬點）、`placement`、`sameWidth`、`closeOnContentClick`；手機改 `dialog-sheet` |
 | `AppMenu` | `<div popover class="menu">` + `menu` 行為 | trigger slot、鍵盤操作（行為提供）、點選後關閉；手機改 `dialog-sheet` |
-| `AppSelectField` | 原生 `<select class="select">`；`filter` 時用 `combobox` + `listbox` 行為 | 泛型值（數字、null）、分組、`filter` |
+| `AppSelectField` | 原生 `<select class="select">`；`filter` 時用 `combobox` + `listbox` 行為；手機上 `filter` 改成按鈕開 `dialog-sheet`，內部是 command palette 的搜尋列 + `listbox`（`command` 行為） | 泛型值（數字、null）、分組、`filter`、手機 drawer（`drawerTitle`、`filterPlaceholder`） |
 | `AppTextField` / `AppTextArea` | `field` + `input` | `v-model` 修飾子、label / hint / error 的 ID 連結（hint、error 不再包在 `<label>` 內） |
-| `AppTabs` / `AppTabsRouted` | `tabs`（primary）、`segmented`（pill）、`nav`（sidebar 子分頁）；手機改原生 `select` | 兩層分頁、鍵盤操作、`AppTabsRouted` 的 URL 同步 |
-| `AppToast` + `useToastStore` | `toast-region` + `toast` | store API、常駐通知只能按鈕關閉 |
+| `AppTabs` / `AppTabsRouted` | `tabs`（primary）、`segmented`（pill）、直向 `tabs`（sidebar 子分頁）；手機改原生 `select` | 兩層分頁、鍵盤操作、`AppTabsRouted` 的 URL 同步 |
+| `AppToast` + `useToastStore` | `toast-region` + `toast` + `toast` 行為 | store API、常駐通知只能按鈕關閉；新通知把 region 重新推到 top layer 頂端，蓋在 modal 之上，Esc 由行為轉交給下面的 modal |
 | `AppItemCard` | `card` | 左側色條、受控展開、`leading` / `title` / `trailing` slot |
 | `UserAvatar` / `UserCard` / `UserItem` | `avatar` / `card` / `list-row` | Discord 動態頭像與橫幅的切換 |
-| `UnreadPill` | `badge badge-danger` | 99+ 上限 |
+| `UnreadPill` | `badge badge-sm badge-pill badge-ink`，底色換成 danger | 99+ 上限 |
 | `Draggable` | 無樣式 | 拖曳與邊界吸附 |
 
 ### Composables
 
 - **保留**：`useAppShell`、`useBreakpoint`、`useColorScheme`、`useConfirm`、`useEscapeStack`、`useFileDrop`、`useLongPress`、`useShiftKey`、`useToastStore`。
+  `useEscapeStack` 只給不在 top layer 的自製 overlay；有 modal dialog 或 `auto` popover 開著時它不攔 Esc，交給瀏覽器。
 - **移除**：`useDrawer`、`usePopover`、`useClickOutsideStack`、`useScrollLock`、`lib/focus.ts`。原生 `<dialog>` 與 `popover` 已負責頂層、焦點鎖定、Escape 與點外關閉。
 - `createVirtualElement` / `createVirtualElementFromEvent` 保留，供 `AppPopover` 的虛擬錨點使用。
 
@@ -111,8 +112,9 @@ Master UI 需要 `light-dark()`、`oklch()`、`@layer`、CSS 巢狀、`:has()`�
 ## 進行方式
 
 1. **重寫**（本分支）：建置、配色、元件、測試、playground（`packages/ui/playground`，`pnpm --filter @karyl-chan/ui dev`）。
-2. **隔離下游**：bot 前端與 plugin-example 原本用 `workspace:*`，改釘 npm 上的 `@karyl-chan/ui@0.5.0`，
-   重構不會讓它們的建置壞掉；它們之後自行遷移時再改回 `workspace:*`。
+2. **隔離下游**（獨立的 `chore` PR，先合併）：bot 前端與 plugin-example 原本用 `workspace:*`，改釘 npm 上的
+   `@karyl-chan/ui@0.5.0`，重構不會讓它們的建置壞掉；它們之後自行遷移時再改回 `workspace:*`。
+   拆開是為了讓重寫的 PR 不動到 `packages/bot`，release-please 才不會多開一個 bot 版本。
 3. **發布**：release-please 依 `feat(ui)` 開出 0.6.0 的 release PR，由 owner 合併後發布。
 4. **下游自行升級**：bot 前端、plugin-example、plugin-radio、plugin-xiangqi、plugin-quest-game、
    aktest，以及工作區外的使用端，各自照上面的對照表遷移。
@@ -125,3 +127,7 @@ Master UI 需要 `light-dark()`、`oklch()`、`@layer`、CSS 巢狀、`:has()`�
   bot 的 `:deep(.app-toggle)`、`:deep(.app-badge)`、`.mono :deep(input)`；aktest 的 `.closest(".app-popover-content")`。
 - `AppModal` 的 `width`、`padding` props 移除，改用 `size` 與 Master UI 的 dialog 版面。
 - `icon` props（AppButton、AppBadge、AppMenuItem）隨元件移除；圖示改用 `@master/icons-vue`，加上 `class="icon"`。
+- `AppTextField` 的 `muted`、`fullWidth` props 移除；`class` / `style` 落在外層 `field`，其餘屬性落在 `input`。
+- `AppTabs` 新增 `variant`（`underline` 預設、`pill`）與 `label` / `subLabel`（tablist 的無障礙名稱）。
+- `UserCard` / `UserItem` 的 BOT 標籤可用 `botLabel` 換字；`UserItem` 的 `active` 以 `aria-current` 表示。
+- `Stack` / `Cluster` 的 `gap` 改用 Master 的 spacing 級距（`2xs`…`5xl`），舊的數字級距失效。
