@@ -60,9 +60,10 @@ Master UI 的原始樣式表要靠 Master CSS 編譯器處理（`@theme`、`@mix
 彈窗與 drawer 例外：以 Master UI 公開的 `--dialog-radius` 放大到 `2rem`（乘上係數後約 12px 圓角、20px squircle），
 讓浮在頁面上的面板圓一點。
 
-Master UI 的介面是單色的：主要按鈕（`btn-primary`）、開關、勾選、進度條都用墨色
-（`--color-surface-inverse`），品牌色只用在 `btn-brand` 這類「一個畫面一次」的位置。
-karyl 的藍紫色因此出現在品牌按鈕、焦點框、品牌文字；這是 Master UI 的設計，照原則 2 沿用。
+Master UI 原本是單色介面：主要按鈕、開關、勾選、進度條都用墨色（`--color-surface-inverse`）。karyl 照 Discord
+改成品牌色：`btn-primary` 套用 Master UI 給 `btn-brand` 的同一套 tone 配方（`--control-tone`）並以 `--color-brand`
+上色；開啟的 `switch`、勾選的 `checkbox` / `radio`、`progress` / `progress-ring` 填品牌色，上面的勾、點與開關的
+圓鈕用白色（`--color-brand-ink`）。停用的主要按鈕與 `btn-primary btn-danger` 不變，forced colors 仍用系統色。
 
 深淺色切換沿用 `data-theme="light|dark"` 與 `useColorScheme()`。
 
@@ -132,6 +133,7 @@ Master UI 需要 `light-dark()`、`oklch()`、`@layer`、CSS 巢狀、`:has()`�
 - 舊 drawer 的 `drawerPlacement`（top / left / right）不再提供，手機一律是底部 sheet；下游目前沒有用到。
 - `AppItemCard` 的 `#title` 在 `<summary>` 裡，只放文字；按鈕、開關要放 `#trailing`。
 - `icon` props（AppButton、AppBadge、AppMenuItem）隨元件移除；圖示改用 `@master/icons-vue`，加上 `class="icon"`。
+- AppButton 的 `loading` 改成 `<button class="btn" aria-busy="true">` 並在按鈕裡放 `<span class="spinner spinner-inline" aria-hidden="true"></span>`：Master UI 的 `aria-busy` 只讓按鈕停止回應，不會自己畫 spinner。
 - `AppTextField` 的 `muted`、`fullWidth` props 移除；`class` / `style` 落在外層 `field`，其餘屬性落在 `input`。
 - `AppTabs` 新增 `variant`（`underline` 預設、`pill`）與 `label` / `subLabel`（tablist 的無障礙名稱）。
 - `UserCard` / `UserItem` 的 BOT 標籤可用 `botLabel` 換字；`UserItem` 的 `active` 以 `aria-current` 表示。

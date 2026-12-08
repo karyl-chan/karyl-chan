@@ -71,6 +71,58 @@
   .dialog {
     --dialog-radius: 2rem;
   }
+
+  /*
+   * The primary button is blurple, as Discord's is, instead of Master UI's ink: Master UI's own recipe for a
+   * control of one hue (the one btn-brand wears), toned with the brand. Disabled it keeps Master UI's look, and
+   * btn-primary btn-danger keeps its red.
+   */
+  .btn.btn-primary:not(.btn-danger, :disabled, [aria-disabled="true"]) {
+    --tone: var(--color-brand);
+    --tone-ink: var(--color-brand-ink);
+    @apply --control-tone;
+
+    @media (hover: hover) {
+      &:hover:not([aria-busy="true"]) {
+        @apply --control-tone-hover;
+      }
+    }
+
+    &:active:not([aria-busy="true"]) {
+      @apply --control-tone-pressed;
+    }
+  }
+
+  /*
+   * What Master UI fills with ink when it is on fills with the brand instead, as in Discord: a switch that is on,
+   * a checked checkbox or radio, a progress bar and ring. The mark, the dot and the thumb on it turn white, the
+   * brand's ink. Forced colors keep the system's own drawing.
+   */
+  @media (forced-colors: none) {
+    .switch:checked {
+      background: var(--color-brand);
+
+      &::before {
+        background: linear-gradient(180deg, var(--color-thumb-high), var(--color-thumb-low));
+      }
+    }
+
+    :is(.checkbox:is(:checked, :indeterminate), .radio:checked) {
+      background: var(--color-brand);
+
+      &::after {
+        background: var(--color-brand-ink);
+      }
+    }
+  }
+
+  .progress {
+    --progress-color: var(--color-brand);
+  }
+
+  .progress-ring {
+    --progress-ring-color: var(--color-brand);
+  }
 }
 
 /* The page wears the base surface and the body ink. */

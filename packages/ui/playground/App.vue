@@ -114,12 +114,17 @@ async function askDelete() {
                 <button type="button" class="btn">Default</button>
                 <button type="button" class="btn btn-quiet">Quiet</button>
                 <button type="button" class="btn btn-danger">Danger</button>
-                <button type="button" class="btn btn-primary" aria-busy="true">Saving</button>
+                <button type="button" class="btn btn-primary" aria-busy="true">
+                    <span class="spinner spinner-inline" aria-hidden="true"></span>
+                    Saving
+                </button>
                 <span class="badge">Badge</span>
                 <span class="badge badge-success">Success</span>
                 <span class="badge badge-warning">Warning</span>
                 <span class="badge badge-danger">Danger</span>
                 <label class="pg-inline"><input type="checkbox" class="switch" checked> Switch</label>
+                <label class="pg-inline"><input type="checkbox" class="checkbox" checked> Checkbox</label>
+                <label class="pg-inline"><input type="radio" class="radio" name="pg-radio" checked> Radio</label>
             </Cluster>
             <progress class="progress" value="40" max="100" aria-label="Progress"></progress>
             <p>Text with a <a class="link" href="#">link</a> and <kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">K</kbd>.</p>
