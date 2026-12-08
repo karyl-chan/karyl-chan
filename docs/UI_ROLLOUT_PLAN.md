@@ -133,7 +133,7 @@ Master UI 需要 `light-dark()`、`oklch()`、`@layer`、CSS 巢狀、`:has()`�
 - 舊 drawer 的 `drawerPlacement`（top / left / right）不再提供，手機一律是底部 sheet；下游目前沒有用到。
 - `AppItemCard` 的 `#title` 在 `<summary>` 裡，只放文字；按鈕、開關要放 `#trailing`。
 - `icon` props（AppButton、AppBadge、AppMenuItem）隨元件移除；圖示改用 `@master/icons-vue`，加上 `class="icon"`。
-- AppButton 的 `loading` 改成 `<button class="btn" aria-busy="true">` 並在按鈕裡放 `<span class="spinner spinner-inline" aria-hidden="true"></span>`：Master UI 的 `aria-busy` 只讓按鈕停止回應，不會自己畫 spinner。
+- AppButton 的 `loading` 改成 `<button class="btn" aria-busy="true">` 並在按鈕裡放 `<span class="spinner spinner-inline" aria-hidden="true"></span>`：Master UI 的 `aria-busy` 只讓按鈕停止回應，不會自己畫 spinner。karyl 讓忙碌中的按鈕維持各自的按下樣式（一般按鈕凹陷，單色按鈕用按下的色調），直到工作結束。
 - `AppTextField` 的 `muted`、`fullWidth` props 移除；`class` / `style` 落在外層 `field`，其餘屬性落在 `input`。
 - `AppTabs` 新增 `variant`（`underline` 預設、`pill`）與 `label` / `subLabel`（tablist 的無障礙名稱）。
 - `UserCard` / `UserItem` 的 BOT 標籤可用 `botLabel` 換字；`UserItem` 的 `active` 以 `aria-current` 表示。

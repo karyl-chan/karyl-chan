@@ -118,6 +118,10 @@ async function askDelete() {
                     <span class="spinner spinner-inline" aria-hidden="true"></span>
                     Saving
                 </button>
+                <button type="button" class="btn" aria-busy="true">
+                    <span class="spinner spinner-inline" aria-hidden="true"></span>
+                    Loading
+                </button>
                 <span class="badge">Badge</span>
                 <span class="badge badge-success">Success</span>
                 <span class="badge badge-warning">Warning</span>

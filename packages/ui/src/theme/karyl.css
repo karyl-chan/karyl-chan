@@ -94,6 +94,25 @@
   }
 
   /*
+   * A busy button stays pressed: the press that started the work holds until it ends. Each kind takes its own
+   * pressed face from Master UI: the well of a raised or quiet button (a quiet one in strong ink, a danger one in
+   * its status ink), and the pressed tone of a one-hue button (primary, brand, primary danger).
+   */
+  .btn[aria-busy="true"]:not(:disabled, [aria-disabled="true"]) {
+    translate: 0 var(--btn-lift);
+    background: var(--color-surface-inset);
+    box-shadow: var(--shadow-pressed);
+
+    &.btn-quiet:not(.btn-danger) {
+      color: var(--color-text-strong);
+    }
+
+    &:is(.btn-primary, .btn-brand) {
+      @apply --control-tone-pressed;
+    }
+  }
+
+  /*
    * What Master UI fills with ink when it is on fills with the brand instead, as in Discord: a switch that is on,
    * a checked checkbox or radio, a progress bar and ring. The mark, the dot and the thumb on it turn white, the
    * brand's ink. Forced colors keep the system's own drawing.
