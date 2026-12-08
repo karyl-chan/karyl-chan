@@ -3,9 +3,10 @@
 //
 // The styles are plain CSS, precompiled at build time; import them once near the app root, in this order:
 //   import "@karyl-chan/ui/base.css"; // Master CSS preset base (reset, typography)
-//   import "@karyl-chan/ui/ui.css";   // Master UI components + theme tokens (tighter corners)
-// Consumers do not need Master CSS themselves. Any page may also use Master UI's class names directly
-// (`btn btn-primary`, `badge`, `switch`, `progress` …) for parts that have no component here.
+//   import "@karyl-chan/ui/ui.css";   // every Master UI component and layout + karyl's theme
+// Consumers do not need Master CSS themselves. Any page may also write any Master UI component's markup directly
+// (`btn btn-primary`, `badge`, `switch`, `kanban` …); the ones that need a script take it from
+// `@karyl-chan/ui/behaviors`, attached with `useBehavior`. See README.md.
 
 // ── Layout primitives ────────────────────────────────────────────────────
 // Own the space BETWEEN elements so views don't hand-author flex+gap or per-element margins. `gap` takes
@@ -65,6 +66,8 @@ export {
   useOverlayExtras,
 } from "./composables/use-app-shell";
 export type { AppShellContext, OverlayView } from "./composables/use-app-shell";
+export { useBehavior } from "./composables/use-behavior";
+export type { Behavior } from "./composables/use-behavior";
 export { useBreakpoint } from "./composables/use-breakpoint";
 export { useColorScheme } from "./composables/use-color-scheme";
 export type { ColorScheme } from "./composables/use-color-scheme";

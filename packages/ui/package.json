@@ -17,6 +17,10 @@
       "import": "./src/index.ts",
       "types": "./src/index.ts"
     },
+    "./behaviors": {
+      "import": "./src/behaviors.ts",
+      "types": "./src/behaviors.ts"
+    },
     "./ui.css": "./dist/ui.css",
     "./base.css": "./dist/base.css"
   },

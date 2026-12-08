@@ -24,6 +24,7 @@ import {
     type TabDef,
     type VirtualElement
 } from '../src/index';
+import KanbanDemo from './KanbanDemo.vue';
 
 const { colorScheme, setColorScheme } = useColorScheme();
 const toast = useToastStore();
@@ -209,6 +210,12 @@ async function askDelete() {
             <AppPopover v-model:open="pointOpen" :reference-el="point">
                 <p class="pg-pop">At the pointer.</p>
             </AppPopover>
+        </section>
+
+        <section class="pg-section">
+            <h2>Master UI behavior in Vue</h2>
+            <KanbanDemo />
+            <p><a class="link" href="./gallery.html">Every Master UI component →</a></p>
         </section>
 
         <section class="pg-section">
