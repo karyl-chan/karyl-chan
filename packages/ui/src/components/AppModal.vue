@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, useSlots, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, useSlots, watch, watchEffect } from 'vue';
 import XIcon from '@master/icons-vue/native/16/soft/x';
+import { drawer } from '@master/ui/behaviors/drawer.js';
 import { useBreakpoint } from '../composables/use-breakpoint';
 
 /**
@@ -12,8 +13,9 @@ import { useBreakpoint } from '../composables/use-breakpoint';
  * instead of closing by itself, so a caller that keeps `visible` true keeps the dialog up.
  *
  * On a phone-sized viewport the same dialog is drawn as a sheet that rises from the bottom
- * (`dialog-sheet`); otherwise it is the centred `dialog`, `size` wide (`dialog-sm` 22rem, 28rem,
- * `dialog-lg` 40rem).
+ * (`dialog-sheet dialog-swipe`): its parts sit in a `dialog-panel` under a grab handle, and Master UI's
+ * drawer behavior lets a finger swipe it down to close it (reported as `close`). Otherwise it is the centred
+ * `dialog`, `size` wide (`dialog-sm` 22rem, 28rem, `dialog-lg` 40rem).
  *
  * Parts follow Master UI's dialog contract: the header holds `title` (or the `#header` slot) and
  * `description`, the default slot is the scrolling `dialog-body`, and `#footer` is `dialog-footer` with the
@@ -55,10 +57,41 @@ const root = ref<HTMLDialogElement | null>(null);
 
 const titleId = useId();
 const hasHeader = computed(() => !!props.title || !!slots.header);
-const classes = computed(() => [
-    'dialog',
-    isMobile.value ? 'dialog-sheet' : props.size === 'md' ? null : `dialog-${props.size}`
-]);
+const classes = computed(() => (isMobile.value
+    ? ['dialog', 'dialog-sheet', 'dialog-swipe']
+    : ['dialog', props.size === 'md' ? null : `dialog-${props.size}`]));
+
+// The swiped sheet: the drawer behavior closes it when it is swiped away, and on a press on the scrim when
+// `closedby="any"` (the track covers the scrim, so the press-outside check below never sees one there).
+watchEffect((onCleanup) => {
+    const dialog = root.value;
+    if (!dialog || !isMobile.value) return;
+    const detach = drawer(dialog);
+    // After the drawer's own `toggle` handler, which nudges the panel to its rest with a `scrollBy` (below).
+    const onToggle = (event: Event) => {
+        if ((event as ToggleEvent).newState === 'open') restSheet(dialog);
+    };
+    dialog.addEventListener('toggle', onToggle);
+    onCleanup(() => {
+        dialog.removeEventListener('toggle', onToggle);
+        detach();
+    });
+}, { flush: 'post' });
+/*
+ * Keep an opening sheet at the panel's rest: the track's start, since it runs bottom-up. Two things scroll it
+ * to the gone rest instead, and the sheet opens off screen over an inert page:
+ * - a sheet swiped away keeps its track at the gone rest, and the browser snaps back to it on reopening;
+ * - the drawer behavior puts the panel at its rest with a relative `scrollBy` measured while the sheet slides
+ *   in, and a sub-pixel error there (-0.00003px) is a scroll toward the gone rest, which Chrome snaps on to.
+ * `scrollTo` an absolute 0 snaps to the nearest rest instead: run it when the dialog opens, after the drawer's
+ * `toggle`, and once the parts have laid out.
+ */
+function restSheet(dialog: HTMLDialogElement) {
+    const rest = () => dialog.scrollTo?.({ top: 0, behavior: 'instant' });
+    rest();
+    requestAnimationFrame(rest);
+}
+const closedBy = computed(() => (isMobile.value ? (props.closeOnBackdrop ? 'any' : 'closerequest') : undefined));
 
 /*
  * The parts mount when the dialog opens and stay until it has finished leaving, so the exit transition
@@ -71,6 +104,7 @@ async function sync() {
     if (!dialog || typeof dialog.showModal !== 'function') return;
     if (props.visible && !dialog.open) {
         dialog.showModal();
+        if (isMobile.value) restSheet(dialog);
     } else if (!props.visible && dialog.open) {
         dialog.close();
         const leaving = dialog.getAnimations?.() ?? [];
@@ -134,13 +168,15 @@ defineExpose({ dialog: root });
             :class="classes"
             :aria-labelledby="hasHeader ? titleId : undefined"
             :aria-label="hasHeader ? undefined : ariaLabel"
+            :closedby="closedBy"
             v-bind="$attrs"
             @cancel="onCancel"
             @close="onClose"
             @pointerdown="onPointerDown"
             @click="onClick"
         >
-            <template v-if="rendered">
+            <div v-if="rendered" :class="isMobile ? 'dialog-panel' : 'karyl-dialog-parts'">
+                <div v-if="isMobile" class="dialog-handle" aria-hidden="true"></div>
                 <header v-if="hasHeader || description" class="dialog-header">
                     <h2 v-if="hasHeader" :id="titleId" class="dialog-title">
                         <slot name="header">{{ title }}</slot>
@@ -162,7 +198,14 @@ defineExpose({ dialog: root });
                 <footer v-if="$slots.footer" class="dialog-footer">
                     <slot name="footer" />
                 </footer>
-            </template>
+            </div>
         </dialog>
     </Teleport>
 </template>
+
+<style scoped>
+/* On a desktop the dialog is its own panel: the wrapper stays out of its layout. */
+.karyl-dialog-parts {
+    display: contents;
+}
+</style>

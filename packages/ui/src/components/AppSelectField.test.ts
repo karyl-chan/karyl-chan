@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import AppSelectField, { type SelectOption } from './AppSelectField.vue';
+import { phone } from '../test-phone';
 
 const OPTIONS: SelectOption<number | null>[] = [
     { value: null, label: 'None' },
@@ -16,19 +17,6 @@ afterEach(() => {
     document.body.innerHTML = '';
     vi.restoreAllMocks();
 });
-
-function phone() {
-    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
-        matches: true,
-        media: query,
-        onchange: null,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        addListener: () => {},
-        removeListener: () => {},
-        dispatchEvent: () => false
-    }) as unknown as MediaQueryList);
-}
 
 function render(props: Record<string, unknown>) {
     const w = mount(AppSelectField, {
@@ -85,6 +73,28 @@ describe('AppSelectField', () => {
         expect(w.emitted('update:modelValue')?.[0]).toEqual([3]);
         // The command behavior closes the dialog on a pick; AppModal reports it and the sheet closes.
         await flushPromises();
+        expect(trigger.attributes('aria-expanded')).toBe('false');
+    });
+
+    it('without filter on a phone opens a sheet of options with a chevron trigger', async () => {
+        phone();
+        const w = render({ ariaLabel: 'Channel', modelValue: 3 });
+        expect(w.find('select').exists()).toBe(false);
+        const trigger = w.find('button.karyl-select-trigger');
+        expect(trigger.find('.karyl-select-chevron').exists()).toBe(true);
+        expect(trigger.text()).toBe('Lounge');
+
+        await trigger.trigger('click');
+        await flushPromises();
+        const dialog = document.querySelector<HTMLDialogElement>('dialog.karyl-select-sheet')!;
+        expect(dialog.open).toBe(true);
+        expect(dialog.querySelector('.command-input')).toBeNull();
+        const list = dialog.querySelector<HTMLElement>('[role="listbox"]')!;
+        expect(list.getAttribute('tabindex')).toBe('0');
+
+        (list.querySelectorAll<HTMLElement>('[role="option"]')[1]).click();
+        await flushPromises();
+        expect(w.emitted('update:modelValue')?.[0]).toEqual([1]);
         expect(trigger.attributes('aria-expanded')).toBe('false');
     });
 });

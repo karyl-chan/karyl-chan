@@ -153,6 +153,7 @@ async function askDelete() {
             <h2>Item cards</h2>
             <Stack gap="xs">
                 <AppItemCard v-model:expanded="expanded" accent-bar="accent">
+                    <template #leading><span class="pg-grip" aria-hidden="true">⋮⋮</span></template>
                     <template #title>Welcome message</template>
                     <template #trailing>
                         <span class="badge badge-success">On</span>
@@ -271,6 +272,7 @@ async function askDelete() {
 .pg h2 { margin: 0 0 var(--spacing-sm); font-size: var(--font-size-title); color: var(--color-text-strong); }
 .pg-section { display: flex; flex-direction: column; gap: var(--spacing-md); }
 .pg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--spacing-md); align-items: start; }
+.pg-grip { cursor: grab; letter-spacing: -2px; }
 .pg-inline { display: inline-flex; align-items: center; gap: var(--spacing-xs); }
 .pg-pop { padding: var(--spacing-sm); max-width: 16rem; margin: 0; }
 .pg-point {
