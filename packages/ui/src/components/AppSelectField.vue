@@ -457,4 +457,12 @@ function onSheetPick(index: number) {
     min-height: 0;
     margin-inline: calc(-1 * (var(--listbox-inset) + .5rem));
 }
+/*
+ * Rows a hair apart, as Master UI's nav items are: the active row and the one under a finger or the pointer
+ * stay two rows instead of one lit block. A margin, not a flex gap: a display here would outrank the layered
+ * rules that hide an emptied group.
+ */
+.karyl-select-sheet-list .listbox-option + .listbox-option {
+    margin-block-start: .125rem;
+}
 </style>

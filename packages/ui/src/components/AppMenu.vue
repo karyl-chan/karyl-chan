@@ -124,6 +124,8 @@ function onItemClick(event: MouseEvent) {
     --menu-inset: 4px;
     display: flex;
     flex-direction: column;
+    /* Rows a hair apart, as in the select's sheet, so a pressed row and a focused one stay two rows. */
+    gap: .125rem;
     margin-inline: calc(-1 * (var(--menu-inset) + .5rem));
     padding: var(--menu-inset);
     color: var(--color-text-strong);
