@@ -1,9 +1,9 @@
 /*
  * karyl-chan's theme on Master UI.
  *
- * Surfaces, lines, grays, text inks, focus and shadows stay Master UI's (Moonstone / Obsidian): they carry the
- * finish. karyl keeps its own loud colors: the brand (Discord blurple) and the status colors, from the palette
- * @karyl-chan/ui used before it moved to Master UI.
+ * Light surfaces, lines and inks, focus and shadows stay Master UI's (Moonstone): they carry the finish. In the
+ * dark the panels, lines and text inks are Discord's. karyl keeps its own loud colors: the brand (Discord
+ * blurple) and the status colors, from the palette @karyl-chan/ui used before it moved to Master UI.
  *
  * Corners are tighter than Master UI's. Every component draws its corner as its radius times --corner-scale,
  * and a holder's radius is its content's plus the inset divided by the scale, so lowering the scale tightens
@@ -12,6 +12,31 @@
  * Written in Master CSS syntax and compiled with the library by scripts/build-css.mjs, after Master UI's theme.
  */
 @theme {
+  /*
+   * Panels in the dark: Discord's dark theme (its settings panel: #1a1a1e beside #202024, fields #1c1c20, a
+   * chosen row #2e2e33, quiet hairlines). The light half of each token is Master UI's Moonstone, unchanged.
+   */
+  --color-surface-base: light-dark(oklch(98.6% .0008 265), #1a1a1e);
+  --color-surface-tray: light-dark(oklch(96% .0012 265), #17171a);
+  --color-surface-raised: light-dark(oklch(100% 0 none), #202024);
+  --color-surface-raised-low: light-dark(oklch(99.3% .0005 265), #1e1e22);
+  --color-surface-inset: light-dark(oklch(96.6% .0011 265), #1c1c20);
+  --color-surface-inset-hover: light-dark(oklch(95.8% .0012 265), #18181b);
+  --color-surface-floating: light-dark(oklch(100% 0 none), #242428);
+  --color-surface-chip: light-dark(oklch(96.5% .0011 265), rgb(255 255 255 / .08));
+  --color-surface-scrim: light-dark(oklch(18% 0 none / .2), rgb(0 0 0 / .7));
+
+  --color-line-hair: light-dark(oklch(22% .002 265 / .065), rgb(255 255 255 / .05));
+  --color-line-contour: light-dark(oklch(22% .002 265 / .12), rgb(255 255 255 / .1));
+  --color-line-divider: light-dark(oklch(22% .002 265 / .12), rgb(255 255 255 / .07));
+  --color-line-strong: light-dark(oklch(22% .002 265 / .2), rgb(255 255 255 / .16));
+
+  --color-text-strong: light-dark(oklch(21% .0022 265), #fbfbfb);
+  --color-text-body: light-dark(oklch(39.8% .0028 265), #dbdcdf);
+  --color-text-muted: light-dark(oklch(48.6% .003 265), #abacb2);
+  --color-text-disabled: light-dark(oklch(68.6% .0028 265), #6b6c73);
+  --color-text-inverse: light-dark(oklch(98.6% .0008 265), #1a1a1e);
+
   /* Brand: Discord blurple. */
   --color-brand: #5865f2;
   --color-brand-ink: #ffffff;
@@ -34,6 +59,17 @@
     :root, :host {
       --corner-scale: .64;
     }
+  }
+}
+
+/*
+ * Dialogs and drawers keep rounder corners than the rest: a sheet that stands over the page reads as one
+ * object. --dialog-radius is the dialog's public radius; at the scale above it draws about 12px (a circle) or
+ * 20px (a squircle). Outside components.ui, so it wins over the stylesheet's own value.
+ */
+@layer components {
+  .dialog {
+    --dialog-radius: 2rem;
   }
 }
 

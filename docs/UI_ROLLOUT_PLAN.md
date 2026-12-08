@@ -45,8 +45,9 @@ Master UI 的原始樣式表要靠 Master CSS 編譯器處理（`@theme`、`@mix
 
 ## 配色與圓角
 
-決定質感的顏色沿用 Master UI 預設的 Moonstone（淺色）/ Obsidian（深色）：背景、表面、灰階、線條、文字墨色、
-焦點、陰影都不覆寫。`src/theme/karyl.css` 只把高彩度的醒目色換回 karyl 舊 `tokens.css` 的值：
+淺色沿用 Master UI 預設的 Moonstone；深色的面板、線條、文字墨色改用 Discord 深色主題的色值
+（設定面板的 `#1a1a1e` / `#202024`、欄位 `#1c1c20`、選中列 `#2e2e33`、較淡的分隔線，彈窗與 drawer 用 `#242428`
+與頁面分層）。焦點、陰影與其餘 token 沿用 Master UI。高彩度的醒目色換回 karyl 舊 `tokens.css` 的值：
 
 | Master UI token | karyl 值 |
 | --- | --- |
@@ -56,6 +57,8 @@ Master UI 的原始樣式表要靠 Master CSS 編譯器處理（`@theme`、`@mix
 圓角整體縮小：每個元件的圓角都是「半徑 × `--corner-scale`」，外框的半徑又是「內容半徑 + 內距 ÷ scale」，
 所以只把 `--corner-scale` 乘上 0.4（圓角 1 → 0.4，支援 `corner-shape: squircle` 的瀏覽器 1.6 → 0.64），
 所有元件就一起變小，巢狀的圓角仍然對齊。膠囊形（`999px`）不受影響。要再調只改這一個係數。
+彈窗與 drawer 例外：以 Master UI 公開的 `--dialog-radius` 放大到 `2rem`（乘上係數後約 12px 圓角、20px squircle），
+讓浮在頁面上的面板圓一點。
 
 Master UI 的介面是單色的：主要按鈕（`btn-primary`）、開關、勾選、進度條都用墨色
 （`--color-surface-inverse`），品牌色只用在 `btn-brand` 這類「一個畫面一次」的位置。
@@ -122,7 +125,7 @@ Master UI 需要 `light-dark()`、`oklch()`、`@layer`、CSS 巢狀、`:has()`�
 
 - 匯入改成 `@karyl-chan/ui/base.css` + `@karyl-chan/ui/ui.css`，刪掉舊的四份 CSS。
 - 舊 token（`--bg-surface`、`--text-muted`、`--border`、`--accent`、`--radius-*`、`--space-*` …）全部移除，改用 Master UI 的 token。
-- 表面、灰階與文字色換成 Master UI 預設；品牌色（blurple）與狀態色維持 karyl 的色值。
+- 淺色的表面、灰階與文字色換成 Master UI 預設，深色換成 Discord 深色主題的面板色；品牌色（blurple）與狀態色維持 karyl 的色值。
 - 直接改 ui 內部 class 的地方會失效：plugin-radio 的 `.app-btn--loading`、`.app-item-card__chevron`；
   bot 的 `:deep(.app-toggle)`、`:deep(.app-badge)`、`.mono :deep(input)`；aktest 的 `.closest(".app-popover-content")`。
 - `AppModal` 的 `width`、`padding` props 移除，改用 `size` 與 Master UI 的 dialog 版面。
