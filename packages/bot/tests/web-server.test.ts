@@ -37,6 +37,12 @@ import {
   type JwtClaims,
 } from "../src/modules/web-core/jwt.service.js";
 import { botEventLog } from "../src/modules/bot-events/bot-event-log.js";
+import { MachineToken } from "../src/modules/provisioning/models/machine-token.model.js";
+import {
+  __resetMachineTokenUsageForTests,
+  createMachineToken,
+} from "../src/modules/provisioning/machine-token.service.js";
+import { parseAllowlistEntries } from "../src/utils/webhook-allowlist.js";
 
 interface FakeBotOptions {
   ready?: boolean;
@@ -246,6 +252,169 @@ describe("web server", () => {
       } finally {
         await server.close();
       }
+    });
+  });
+
+  describe("machine tokens on the auth hook (ADR 0005)", () => {
+    const OWNER_ID = "1234567890";
+    const cidrs = (...entries: string[]) =>
+      parseAllowlistEntries(entries, { name: "PROVISION_API_ALLOWED_CIDRS", allowHostnames: false });
+    const servers: FastifyInstance[] = [];
+    let store: AuthStore;
+
+    async function serverWith(opts: {
+      ownerIds?: string[];
+      enabled?: boolean;
+      allowedCidrs?: string[];
+      logStream?: { write(line: string): void };
+    }): Promise<FastifyInstance> {
+      const server = await createWebServer({
+        staticRoot: undefined,
+        jwtService: new JwtService(generateKeyPairSync("ed25519").privateKey),
+        ownerIds: opts.ownerIds ?? [OWNER_ID],
+        provision: {
+          enabled: opts.enabled ?? true,
+          allowedCidrs: cidrs(...(opts.allowedCidrs ?? [])),
+        },
+        logStream: opts.logStream,
+      });
+      await server.ready();
+      servers.push(server);
+      return server;
+    }
+
+    async function machineToken(): Promise<string> {
+      const { plaintext } = await createMachineToken(
+        { name: "ci-test", scopes: ["provision.read"], allowedKeys: ["*"], expiresInDays: 90 },
+        OWNER_ID,
+      );
+      return plaintext;
+    }
+
+    beforeAll(async () => {
+      await AuthorizedUser.sync({ force: true });
+      await MachineToken.sync({ force: true });
+      store = new AuthStore();
+      __setSessionStoreForTests(store);
+    });
+
+    afterEach(() => __resetMachineTokenUsageForTests());
+
+    afterAll(async () => {
+      await Promise.all(servers.map((s) => s.close()));
+      store.stop();
+    });
+
+    it("refuses a machine token on an admin route with 401", async () => {
+      const server = await serverWith({});
+      const token = await machineToken();
+      for (const url of ["/api/admin/me", "/api/dm/channels", "/api/machine-tokens"]) {
+        const res = await server.inject({
+          method: "GET",
+          url,
+          headers: { authorization: `Bearer ${token}` },
+        });
+        expect(res.statusCode, url).toBe(401);
+      }
+    });
+
+    it("lets a machine token through to /api/provision/* (no route yet: 404, not 401)", async () => {
+      const server = await serverWith({});
+      const res = await server.inject({
+        method: "GET",
+        url: "/api/provision/plugins",
+        headers: { authorization: `Bearer ${await machineToken()}` },
+      });
+      expect(res.statusCode).toBe(404);
+    });
+
+    it("refuses a session access token on /api/provision/*", async () => {
+      const server = await serverWith({});
+      const { accessToken } = await store.issueTokens(OWNER_ID);
+      const res = await server.inject({
+        method: "GET",
+        url: "/api/provision/plugins",
+        headers: { authorization: `Bearer ${accessToken}` },
+      });
+      expect(res.statusCode).toBe(401);
+    });
+
+    it("does not hand /api/provision/* the dev bypass when no owner is set", async () => {
+      // With the dev bypass every other /api path gets the synthetic
+      // admin (authenticated → 404 for an unknown route); the provision
+      // branch runs before it, so no machine token means 401.
+      const server = await serverWith({ ownerIds: [] });
+      const other = await server.inject({ method: "GET", url: "/api/does-not-exist" });
+      expect(other.statusCode).toBe(404);
+      const res = await server.inject({ method: "GET", url: "/api/provision/plugins" });
+      expect(res.statusCode).toBe(401);
+      const withToken = await server.inject({
+        method: "GET",
+        url: "/api/provision/plugins",
+        headers: { authorization: `Bearer ${await machineToken()}` },
+      });
+      expect(withToken.statusCode).toBe(404);
+    });
+
+    it("answers 404 on /api/provision/* while the API is off", async () => {
+      const server = await serverWith({ enabled: false });
+      const token = await machineToken();
+      for (const headers of [{}, { authorization: `Bearer ${token}` }]) {
+        const res = await server.inject({ method: "GET", url: "/api/provision/plugins", headers });
+        expect(res.statusCode).toBe(404);
+      }
+    });
+
+    it("refuses a client outside PROVISION_API_ALLOWED_CIDRS", async () => {
+      // inject() comes from 127.0.0.1
+      const outside = await serverWith({ allowedCidrs: ["10.0.0.0/8"] });
+      const token = await machineToken();
+      const refused = await outside.inject({
+        method: "GET",
+        url: "/api/provision/plugins",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(refused.statusCode).toBe(403);
+
+      const inside = await serverWith({ allowedCidrs: ["10.0.0.0/8", "127.0.0.0/8"] });
+      const allowed = await inside.inject({
+        method: "GET",
+        url: "/api/provision/plugins",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(allowed.statusCode).toBe(404);
+    });
+
+    it("throttles failed authentications per IP", async () => {
+      const server = await serverWith({});
+      const codes: number[] = [];
+      for (let i = 0; i < 12; i++) {
+        const res = await server.inject({
+          method: "GET",
+          url: "/api/provision/plugins",
+          headers: { authorization: `Bearer kcm_wrong-${i}` },
+        });
+        codes.push(res.statusCode);
+      }
+      expect(codes.slice(0, 10)).toEqual(Array(10).fill(401));
+      expect(codes.slice(10)).toEqual([429, 429]);
+    });
+
+    it("keeps the Authorization header out of the request log", async () => {
+      const lines: string[] = [];
+      const server = await serverWith({ logStream: { write: (line) => void lines.push(line) } });
+      const token = await machineToken();
+      await server.inject({
+        method: "GET",
+        url: "/api/provision/plugins",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      const incoming = lines.map((l) => JSON.parse(l)).filter((l) => l.msg === "incoming request");
+      expect(incoming.length).toBeGreaterThan(0);
+      for (const entry of incoming) expect(entry.req).not.toHaveProperty("headers");
+      const all = lines.join("\n");
+      expect(all).not.toContain(token);
+      expect(all.toLowerCase()).not.toContain("authorization");
     });
   });
 

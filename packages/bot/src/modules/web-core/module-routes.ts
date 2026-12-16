@@ -28,6 +28,7 @@ import { registerPluginRpcRoutes } from "../plugin-system/plugin-rpc-routes.js";
 import { registerVoiceRpcRoutes } from "../voice/voice-rpc.js";
 import { registerVoiceInternalRoutes } from "../voice/voice-internal-routes.js";
 import { registerShardForwardRoutes } from "../plugin-system/shard-forward-routes.js";
+import { registerMachineTokenRoutes } from "../provisioning/machine-token-routes.js";
 
 /**
  * Dependencies the business modules need to mount their routes. The web
@@ -48,6 +49,10 @@ export interface ModuleRouteDeps {
   dmLimiter?: { isRateLimited(key: string): boolean };
   /** A plugin RPC's attachment download timeout; tests inject a short one. */
   pluginAttachmentTimeoutMs?: number;
+  /** Override owner ids for tests; production uses config.bot.ownerIds. */
+  ownerIds?: readonly string[];
+  /** Override PROVISION_API_ENABLED for tests. */
+  provisionEnabled?: boolean;
 }
 
 /**
@@ -93,7 +98,10 @@ export async function registerModuleRoutes(
 ): Promise<void> {
   const { bot, reconciler, commandNamespace, webhookForwarder, dmInbox, dmLimiter, pluginAttachmentTimeoutMs } = deps;
 
-  await registerAdminManagementRoutes(server, { bot });
+  await registerAdminManagementRoutes(server, {
+    bot,
+    provisionEnabled: deps.provisionEnabled,
+  });
   await registerAdminLoginStatusRoutes(server);
   await registerAdminSystemSettingsRoutes(server);
   await registerBotEventRoutes(server);
@@ -128,6 +136,12 @@ export async function registerModuleRoutes(
     },
   });
   await registerBotFeatureRoutes(server, { bot });
+  // Owner-only machine token management (ADR 0005); 404 while
+  // PROVISION_API_ENABLED is off.
+  await registerMachineTokenRoutes(server, {
+    ownerIds: deps.ownerIds,
+    enabled: deps.provisionEnabled,
+  });
 
   if (bot) {
     registerBotStatusRoute(server, bot);

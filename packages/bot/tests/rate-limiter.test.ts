@@ -132,3 +132,16 @@ describe('RateLimiter', () => {
         });
     });
 });
+
+describe('RateLimiter.isAtLimit', () => {
+    it('reports a used-up window without counting the check', () => {
+        const limiter = new RateLimiter({ windowMs: 60_000, max: 2 });
+        expect(limiter.isAtLimit('k')).toBe(false);
+        expect(limiter.isAtLimit('k')).toBe(false);
+        limiter.isRateLimited('k');
+        expect(limiter.isAtLimit('k')).toBe(false);
+        limiter.isRateLimited('k');
+        expect(limiter.isAtLimit('k')).toBe(true);
+        expect(limiter.isAtLimit('other')).toBe(false);
+    });
+});

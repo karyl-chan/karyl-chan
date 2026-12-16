@@ -1,5 +1,7 @@
 /**
- * webhook-allowlist — WEBHOOK_PRIVATE_ALLOWLIST 的解析與比對。
+ * webhook-allowlist — 主機 / IP / CIDR 允許清單的解析與比對。
+ * WEBHOOK_PRIVATE_ALLOWLIST 與 PROVISION_API_ALLOWED_CIDRS 共用；呼叫端
+ * 傳入環境變數名稱，錯誤訊息才指得到是哪一個設定。
  *
  * 項目是主機名稱（完全比對，不含結尾點、不支援萬用字元）、單一 IP 或
  * CIDR。這裡只回答「目標是否在清單內」；哪些位址類別可以被清單放行
@@ -19,6 +21,14 @@ export type AllowlistEntry =
 
 const HOSTNAME_RE = /^[a-z0-9]([a-z0-9\-.]*[a-z0-9])?$/;
 
+export interface AllowlistParseOptions {
+  /** The env var the entries come from; named in the error message. */
+  name: string;
+  /** Whether hostnames are accepted (default true). A list matched
+   *  against a client's address (no DNS) takes only IPs and CIDRs. */
+  allowHostnames?: boolean;
+}
+
 /**
  * Parse allowlist entries — a hostname (exact match), a bare IP, or a
  * CIDR (`192.168.0.0/16`, `fd12::/16`). Throws on the first malformed
@@ -27,12 +37,15 @@ const HOSTNAME_RE = /^[a-z0-9]([a-z0-9\-.]*[a-z0-9])?$/;
  */
 export function parseAllowlistEntries(
   entries: readonly string[],
+  options: AllowlistParseOptions,
 ): AllowlistEntry[] {
+  const allowHostnames = options.allowHostnames ?? true;
+  const expected = allowHostnames ? "a hostname, IP or CIDR" : "an IP or CIDR";
   return entries.map((raw) => {
     const entry = raw.trim();
     const fail = (): never => {
       throw new Error(
-        `Config error: WEBHOOK_PRIVATE_ALLOWLIST entry "${raw}" is not a hostname, IP or CIDR`,
+        `Config error: ${options.name} entry "${raw}" is not ${expected}`,
       );
     };
     const slash = entry.indexOf("/");
@@ -49,7 +62,7 @@ export function parseAllowlistEntries(
       }
       return { kind: "cidr", source: entry, bytes, prefix };
     }
-    if (slash !== -1) fail();
+    if (slash !== -1 || !allowHostnames) fail();
     const host = normalizeHostname(entry);
     if (!HOSTNAME_RE.test(host)) fail();
     return { kind: "host", source: entry, host };
@@ -84,6 +97,20 @@ export function allowlistMatches(
   return entries.some((e) =>
     e.kind === "host" ? e.host === h : bytes !== null && cidrContains(e, bytes),
   );
+}
+
+/**
+ * True when the IP literal `address` (e.g. `request.ip`; an IPv4-mapped
+ * IPv6 address counts as its IPv4 form) falls inside one of the CIDR /
+ * IP entries. Hostname entries never match: nothing is resolved here.
+ */
+export function addressInCidrs(
+  entries: readonly AllowlistEntry[],
+  address: string,
+): boolean {
+  const bytes = addressBytes(address);
+  if (!bytes) return false;
+  return entries.some((e) => e.kind === "cidr" && cidrContains(e, bytes));
 }
 
 /** First and last address bytes a CIDR entry covers. */
