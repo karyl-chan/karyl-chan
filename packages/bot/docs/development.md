@@ -164,12 +164,13 @@ with `pnpm preflight`.
 
 ### Branch strategy
 
-The bot is currently maintained by a small team:
+Work is tracked and merged through ADP (project "Karyl Chan"):
 
-- Work directly on `main` (or short-lived feature branches).
+- One ADP ticket per change; work on the branch ADP creates for it, not
+  directly on `main`.
+- ADP merges the branch; agents do not open PRs or merge themselves.
 - One logical change per commit; conventional-commit style (`feat:`,
   `fix:`, `chore:`, `refactor:`, `test:`, `docs:`, `style:`, and so on).
-- Larger changes or external collaborators go through a PR.
 
 ## Troubleshooting (development)
 
