@@ -283,10 +283,18 @@ describe("web server", () => {
       return server;
     }
 
-    // The tests on the default settings share one server (each server
-    // registers every module's routes — #235's full-suite load).
+    // Every test with an owner and the channel on shares one server (each
+    // server registers every module's routes — #235's full-suite load).
+    // It allows 127.0.0.0/8 (inject's default address) and 10.0.0.0/8;
+    // tests pick a remoteAddress of their own to stay apart in the
+    // per-IP failure limiter. Its request log is kept in `logLines`.
+    const logLines: string[] = [];
     let shared: Promise<FastifyInstance> | null = null;
-    const defaultServer = () => (shared ??= serverWith({}));
+    const defaultServer = () =>
+      (shared ??= serverWith({
+        allowedCidrs: ["127.0.0.0/8", "10.0.0.0/8"],
+        logStream: { write: (line) => void logLines.push(line) },
+      }));
 
     async function machineToken(): Promise<string> {
       const { plaintext } = await createMachineToken(
@@ -378,43 +386,46 @@ describe("web server", () => {
     });
 
     it("refuses a client outside PROVISION_API_ALLOWED_CIDRS", async () => {
-      // inject() comes from 127.0.0.1
-      const outside = await serverWith({ allowedCidrs: ["10.0.0.0/8"] });
+      const server = await defaultServer();
       const token = await machineToken();
-      const refused = await outside.inject({
-        method: "GET",
-        url: "/api/provision/plugins",
-        headers: { authorization: `Bearer ${token}` },
-      });
-      expect(refused.statusCode).toBe(403);
-
-      const inside = await serverWith({ allowedCidrs: ["10.0.0.0/8", "127.0.0.0/8"] });
-      const allowed = await inside.inject({
-        method: "GET",
-        url: "/api/provision/plugins",
-        headers: { authorization: `Bearer ${token}` },
-      });
-      expect(allowed.statusCode).toBe(404);
+      const from = (remoteAddress: string) =>
+        server.inject({
+          method: "GET",
+          url: "/api/provision/plugins",
+          remoteAddress,
+          headers: { authorization: `Bearer ${token}` },
+        });
+      expect((await from("192.168.1.5")).statusCode).toBe(403);
+      expect((await from("10.1.2.3")).statusCode).toBe(404);
     });
 
     it("throttles failed authentications per IP", async () => {
-      const server = await serverWith({});
+      const server = await defaultServer();
       const codes: number[] = [];
       for (let i = 0; i < 12; i++) {
         const res = await server.inject({
           method: "GET",
           url: "/api/provision/plugins",
+          remoteAddress: "10.0.0.99",
           headers: { authorization: `Bearer kcm_wrong-${i}` },
         });
         codes.push(res.statusCode);
       }
       expect(codes.slice(0, 10)).toEqual(Array(10).fill(401));
       expect(codes.slice(10)).toEqual([429, 429]);
+      // another client is not held back by it
+      const other = await server.inject({
+        method: "GET",
+        url: "/api/provision/plugins",
+        remoteAddress: "10.0.0.98",
+        headers: { authorization: `Bearer ${await machineToken()}` },
+      });
+      expect(other.statusCode).toBe(404);
     });
 
     it("keeps the Authorization header out of the request log", async () => {
-      const lines: string[] = [];
-      const server = await serverWith({ logStream: { write: (line) => void lines.push(line) } });
+      const server = await defaultServer();
+      const lines = logLines;
       const token = await machineToken();
       await server.inject({
         method: "GET",
