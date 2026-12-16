@@ -8,7 +8,6 @@
  *   - a revoked or expired token gets 401 on /api/provision/*
  */
 import { vi, describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
-import { generateKeyPairSync } from "crypto";
 
 vi.hoisted(() => {
   process.env.SQLITE_DB_PATH = ":memory:";
@@ -26,13 +25,12 @@ import {
   verifyMachineToken,
 } from "../src/modules/provisioning/machine-token.service.js";
 import { AdminAuditLog } from "../src/modules/admin/models/admin-audit-log.model.js";
-import { AuthorizedUser } from "../src/modules/admin/models/authorized-user.model.js";
 import { listAudit } from "../src/modules/admin/admin-audit.service.js";
 import { hashToken } from "../src/utils/crypto.js";
-import { createWebServer } from "../src/modules/web-core/server.js";
-import { AuthStore } from "../src/modules/web-core/auth-store.service.js";
-import { __setSessionStoreForTests } from "../src/adapters/registry.js";
-import { JwtService } from "../src/modules/web-core/jwt.service.js";
+import {
+  createProvisionGate,
+  isProvisionPath,
+} from "../src/modules/provisioning/provision-auth.js";
 
 const OWNER = "100000000000000001";
 const ADMIN = "100000000000000002";
@@ -46,7 +44,6 @@ const BODY = {
 beforeAll(async () => {
   await MachineToken.sync({ force: true });
   await AdminAuditLog.sync({ force: true });
-  await AuthorizedUser.sync({ force: true });
 });
 
 beforeEach(async () => {
@@ -160,22 +157,6 @@ describe("machine token routes: the dev bypass", () => {
       await server.close();
     }
   });
-
-  it("refuses them through the real auth hook too (dev mode)", async () => {
-    const server = await createWebServer({
-      staticRoot: undefined,
-      ownerIds: [],
-      provision: { enabled: true, allowedCidrs: [] },
-    });
-    await server.ready();
-    try {
-      const res = await server.inject({ method: "POST", url: "/api/machine-tokens", payload: BODY });
-      expect(res.statusCode).toBe(403);
-      expect(await MachineToken.count()).toBe(0);
-    } finally {
-      await server.close();
-    }
-  });
 });
 
 describe("machine token routes: the plaintext", () => {
@@ -231,32 +212,33 @@ describe("machine token routes: the plaintext", () => {
 });
 
 describe("a revoked or expired token on /api/provision/*", () => {
+  // The routes plus the real provision gate the web server's auth hook
+  // runs for /api/provision/* (createWebServer's own wiring of it is
+  // covered in web-server.test.ts); every other path gets the owner.
   let server: FastifyInstance;
-  let store: AuthStore;
 
   beforeAll(async () => {
-    store = new AuthStore();
-    __setSessionStoreForTests(store);
-    server = await createWebServer({
-      staticRoot: undefined,
-      jwtService: new JwtService(generateKeyPairSync("ed25519").privateKey),
-      ownerIds: [OWNER],
-      provision: { enabled: true, allowedCidrs: [] },
+    server = Fastify({ logger: false });
+    const gate = createProvisionGate({ enabled: true, allowedCidrs: [] });
+    server.addHook("onRequest", async (request, reply) => {
+      if (isProvisionPath(request.url.split("?", 1)[0])) return gate(request, reply);
+      request.authUserId = OWNER;
+      request.authCapabilities = new Set(["admin"]) as never;
     });
+    await registerMachineTokenRoutes(server, { ownerIds: [OWNER], enabled: true });
+    server.get("/api/provision/whoami", async (request) => ({
+      principal: request.machinePrincipal ?? null,
+      authUserId: request.authUserId ?? null,
+    }));
     await server.ready();
   });
 
-  afterAll(async () => {
-    await server.close();
-    store.stop();
-  });
+  afterAll(() => server.close());
 
   async function issue(): Promise<{ id: number; plaintext: string }> {
-    const { accessToken } = await store.issueTokens(OWNER);
     const res = await server.inject({
       method: "POST",
       url: "/api/machine-tokens",
-      headers: { authorization: `Bearer ${accessToken}` },
       payload: BODY,
     });
     expect(res.statusCode).toBe(201);
@@ -266,23 +248,31 @@ describe("a revoked or expired token on /api/provision/*", () => {
   const provision = (plaintext: string) =>
     server.inject({
       method: "GET",
-      url: "/api/provision/anything",
+      url: "/api/provision/whoami",
       headers: { authorization: `Bearer ${plaintext}` },
     });
 
-  it("gets past the hook while active (the route itself is #289's: 404)", async () => {
-    const { plaintext } = await issue();
+  it("gets in while active, as a machine principal and nothing more", async () => {
+    const { id, plaintext } = await issue();
     const res = await provision(plaintext);
-    expect(res.statusCode).toBe(404);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      principal: {
+        tokenId: id,
+        name: "agent-local",
+        scopes: ["provision.read", "provision.write"],
+        allowedKeys: ["karyl-radio"],
+      },
+      authUserId: null,
+    });
   });
 
   it("gets 401 once revoked", async () => {
     const { id, plaintext } = await issue();
-    const { accessToken } = await store.issueTokens(OWNER);
+    expect((await provision(plaintext)).statusCode).toBe(200);
     const revoke = await server.inject({
       method: "DELETE",
       url: `/api/machine-tokens/${id}`,
-      headers: { authorization: `Bearer ${accessToken}` },
     });
     expect(revoke.statusCode).toBe(200);
     const res = await provision(plaintext);
@@ -291,6 +281,7 @@ describe("a revoked or expired token on /api/provision/*", () => {
 
   it("gets 401 once expired", async () => {
     const { id, plaintext } = await issue();
+    expect((await provision(plaintext)).statusCode).toBe(200);
     await MachineToken.update({ expiresAt: new Date(Date.now() - 1000) }, { where: { id } });
     const res = await provision(plaintext);
     expect(res.statusCode).toBe(401);

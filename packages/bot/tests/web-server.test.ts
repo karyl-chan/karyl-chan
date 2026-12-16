@@ -283,6 +283,11 @@ describe("web server", () => {
       return server;
     }
 
+    // The tests on the default settings share one server (each server
+    // registers every module's routes — #235's full-suite load).
+    let shared: Promise<FastifyInstance> | null = null;
+    const defaultServer = () => (shared ??= serverWith({}));
+
     async function machineToken(): Promise<string> {
       const { plaintext } = await createMachineToken(
         { name: "ci-test", scopes: ["provision.read"], allowedKeys: ["*"], expiresInDays: 90 },
@@ -306,7 +311,7 @@ describe("web server", () => {
     });
 
     it("refuses a machine token on an admin route with 401", async () => {
-      const server = await serverWith({});
+      const server = await defaultServer();
       const token = await machineToken();
       for (const url of ["/api/admin/me", "/api/dm/channels", "/api/machine-tokens"]) {
         const res = await server.inject({
@@ -319,7 +324,7 @@ describe("web server", () => {
     });
 
     it("lets a machine token through to /api/provision/* (no route yet: 404, not 401)", async () => {
-      const server = await serverWith({});
+      const server = await defaultServer();
       const res = await server.inject({
         method: "GET",
         url: "/api/provision/plugins",
@@ -329,7 +334,7 @@ describe("web server", () => {
     });
 
     it("refuses a session access token on /api/provision/*", async () => {
-      const server = await serverWith({});
+      const server = await defaultServer();
       const { accessToken } = await store.issueTokens(OWNER_ID);
       const res = await server.inject({
         method: "GET",
@@ -339,7 +344,7 @@ describe("web server", () => {
       expect(res.statusCode).toBe(401);
     });
 
-    it("does not hand /api/provision/* the dev bypass when no owner is set", async () => {
+    it("does not hand /api/provision/* or machine-token issuing the dev bypass when no owner is set", async () => {
       // With the dev bypass every other /api path gets the synthetic
       // admin (authenticated → 404 for an unknown route); the provision
       // branch runs before it, so no machine token means 401.
@@ -354,6 +359,13 @@ describe("web server", () => {
         headers: { authorization: `Bearer ${await machineToken()}` },
       });
       expect(withToken.statusCode).toBe(404);
+      // and the synthetic admin may not issue machine tokens either
+      const issue = await server.inject({
+        method: "POST",
+        url: "/api/machine-tokens",
+        payload: { name: "agent-local", scopes: ["provision.read"], allowedKeys: ["*"] },
+      });
+      expect(issue.statusCode).toBe(403);
     });
 
     it("answers 404 on /api/provision/* while the API is off", async () => {

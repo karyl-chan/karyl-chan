@@ -5,15 +5,11 @@ import {
   provisionAllowedCidrs,
   resolveTrustProxy,
 } from "../../config.js";
+import type { AllowlistEntry } from "../../utils/webhook-allowlist.js";
 import {
-  addressInCidrs,
-  type AllowlistEntry,
-} from "../../utils/webhook-allowlist.js";
-import {
-  MACHINE_TOKEN_PREFIX,
-  verifyMachineToken,
-  type MachinePrincipal,
-} from "../provisioning/machine-token.service.js";
+  createProvisionGate,
+  isProvisionPath,
+} from "../provisioning/provision-auth.js";
 import {
   CLOUDFLARE_CIDRS_V4,
   CLOUDFLARE_CIDRS_V6,
@@ -146,12 +142,7 @@ declare module "fastify" {
      * BEHAVIOR_CALLBACK_PATHS. Never both.
      */
     behaviorCallback?: BehaviorCallbackPrincipal;
-    /**
-     * Set on /api/provision/* requests after a machine token (ADR 0005)
-     * is verified. Never alongside authUserId / authCapabilities: a
-     * machine token passes no admin or owner gate.
-     */
-    machinePrincipal?: MachinePrincipal;
+    // machinePrincipal (ADR 0005) is declared in provisioning/provision-auth.ts
   }
 }
 
@@ -267,11 +258,12 @@ export async function createWebServer(
   const authEnabled = ownerIds.length > 0;
   const provisionEnabled =
     options.provision?.enabled ?? config.provision.apiEnabled;
-  const provisionCidrs =
-    options.provision?.allowedCidrs ?? provisionAllowedCidrs;
-  // Failed /api/provision/* authentications, per client IP: a scanner
-  // throwing tokens at the channel gets 429 before any further lookup.
-  const provisionAuthFailureLimiter = new RateLimiter({ windowMs: 60_000, max: 10 });
+  // Its own per-IP failure limiter: a scanner throwing tokens at the
+  // channel gets 429 before any further lookup.
+  const provisionGate = createProvisionGate({
+    enabled: provisionEnabled,
+    allowedCidrs: options.provision?.allowedCidrs ?? provisionAllowedCidrs,
+  });
 
   if (!authEnabled) {
     // Refuse to boot in production rather than silently serve admin APIs
@@ -347,39 +339,8 @@ export async function createWebServer(
       // and nothing else, so it passes no requireCapability /
       // requireOwner; sent to any other /api path it reaches
       // verifyAccessToken below and is refused there.
-      if (path === "/api/provision" || path.startsWith("/api/provision/")) {
-        if (!provisionEnabled) {
-          reply.code(404).send({ error: "Not Found" });
-          return;
-        }
-        const failKey = `provision-auth:${clientKey(request)}`;
-        if (provisionAuthFailureLimiter.isAtLimit(failKey)) {
-          reply.code(429).send({ error: "Too many failed attempts, slow down" });
-          return;
-        }
-        const refuse = (code: 401 | 403, error: string) => {
-          provisionAuthFailureLimiter.isRateLimited(failKey);
-          reply.code(code).send({ error });
-        };
-        if (
-          provisionCidrs.length > 0 &&
-          !addressInCidrs(provisionCidrs, request.ip)
-        ) {
-          refuse(403, "this address may not use the provisioning API");
-          return;
-        }
-        const header = request.headers.authorization;
-        const token = header?.startsWith(`Bearer ${MACHINE_TOKEN_PREFIX}`)
-          ? header.slice(7)
-          : null;
-        const principal = token
-          ? await verifyMachineToken(token, request.ip)
-          : null;
-        if (!principal) {
-          refuse(401, "machine token invalid, revoked or expired");
-          return;
-        }
-        request.machinePrincipal = principal;
+      if (isProvisionPath(path)) {
+        await provisionGate(request, reply);
         return;
       }
     }
