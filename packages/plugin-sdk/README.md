@@ -87,6 +87,7 @@ await started.whenReady(); // initialization + bot-side ready transition
 | `storage`                            | `{ guildKv: true }` opts the plugin into per-guild KV.         |
 | `rpcMethodsUsed`                     | Extra `/api/plugin/*` scopes the auto-deriver can't see.       |
 | `onReady(server)`                    | Mount custom Fastify routes (e.g. a WebUI).                    |
+| `cookieSession`                      | Ask for a Cookie Session through the bot's WebUI proxy.        |
 | `onStart(ctx)`                       | Background-task hook; ctx lives the whole process.             |
 | `onStop(ctx)`                        | Graceful shutdown counterpart.                                 |
 | `onEnable / onDisable(ctx, guildId)` | Per-guild lifecycle.                                           |
@@ -689,6 +690,29 @@ The bot signs these tokens with the corresponding private key, which never
 leaves the bot, so a compromised plugin can verify tokens but cannot forge
 them. The key is re-sent on every heartbeat, so a key rotation propagates in
 roughly 30 seconds.
+
+### Cookie Session
+
+The bot's `/plugin/<key>/` proxy strips every cookie in both directions by
+default, so the token above travels in the link, in `Authorization`, or in
+a WebSocket's first message. A WebUI that wants a classic cookie session
+declares it:
+
+```ts
+definePlugin({ key: "my-plugin", /* … */ cookieSession: true });
+// manifest: { "cookie_session": true }
+```
+
+The declaration is only a request: cookies cross the proxy once an admin
+also turns on "Allow cookie session" on the plugin's Security tab. Then the
+plugin sets and reads cookies under ordinary names; the bot stores them in
+the browser as `kcp.<key>.<name>`, forces `Path=/plugin/<key>/`, no
+`Domain`, `HttpOnly`, `Secure` on HTTPS, `SameSite=Lax` (or `Strict` when
+the plugin asks for it) and at most 30 days, and drops anything it cannot
+honour. The bot's cookies and other plugins' cookies are never forwarded.
+**The plugin must protect its state-changing requests against CSRF itself**
+(a token, or an `Origin` check). Full rules: the bot's
+`docs/development/plugin-guide.md`, "Cookie Session".
 
 ---
 

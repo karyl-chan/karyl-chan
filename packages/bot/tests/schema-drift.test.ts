@@ -40,6 +40,7 @@ import "../src/modules/plugin-system/models/plugin-config.model.js";
 import { up as up001 } from "../src/migrations/001-plugin-approved-rpc-scopes.js";
 import { up as up007 } from "../src/migrations/007-plugin-approved-global-event-subs.js";
 import { up as up009 } from "../src/migrations/009-plugin-config-schema-version-to-plugins.js";
+import { up as up018 } from "../src/migrations/018-plugin-cookie-session-granted.js";
 
 const qi = (): QueryInterface => sequelize.getQueryInterface();
 
@@ -66,7 +67,8 @@ const TABLES: {
   {
     name: "plugins",
     // plugins as it stood before 001 (approvedRpcScopes), 007
-    // (approvedGlobalEventSubs) and 009 (configSchemaVersion).
+    // (approvedGlobalEventSubs), 009 (configSchemaVersion) and 018
+    // (cookieSessionGranted).
     oldColumns: {
       id: { type: T.INTEGER, autoIncrement: true, primaryKey: true },
       pluginKey: { type: T.TEXT, allowNull: false },
@@ -83,7 +85,7 @@ const TABLES: {
       createdAt: { type: T.DATE, allowNull: false },
       updatedAt: { type: T.DATE, allowNull: false },
     },
-    migrations: [up001, up007, up009],
+    migrations: [up001, up007, up009, up018],
   },
 ];
 
