@@ -124,9 +124,9 @@ Master UI 需要 `light-dark()`、`oklch()`、`@layer`、CSS 巢狀、`:has()`�
 ## 進行方式
 
 1. **重寫**（本分支）：建置、配色、元件、測試、playground（`packages/ui/playground`，`pnpm --filter @karyl-chan/ui dev`）。
-2. **隔離下游**（獨立的 `chore` PR，先合併）：bot 前端與 plugin-example 原本用 `workspace:*`，改釘 npm 上的
+2. **隔離下游**（獨立的 `chore` 票，先合併）：bot 前端與 plugin-example 原本用 `workspace:*`，改釘 npm 上的
    `@karyl-chan/ui@0.5.0`，重構不會讓它們的建置壞掉；它們之後自行遷移時再改回 `workspace:*`。
-   拆開是為了讓重寫的 PR 不動到 `packages/bot`，release-please 才不會多開一個 bot 版本。
+   拆開是為了讓重寫的那次合併不動到 `packages/bot`，release-please 才不會多開一個 bot 版本。
 3. **發布**：release-please 依 `feat(ui)` 開出 0.6.0 的 release PR，由 owner 合併後發布。
 4. **下游自行升級**：bot 前端、plugin-example、plugin-radio、plugin-xiangqi、plugin-quest-game、
    aktest，以及工作區外的使用端，各自照上面的對照表遷移。
