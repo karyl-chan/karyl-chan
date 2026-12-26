@@ -426,6 +426,18 @@ export interface PluginConfig {
   webUI?: WebUIDefinition;
 
   /**
+   * Ask for a Cookie Session through the bot's `/plugin/<key>/` proxy
+   * (manifest `cookie_session: true`). By default the proxy strips every
+   * cookie both ways. With this set AND an admin's grant in the bot's
+   * plugin page, the plugin's own cookies round-trip: it sets and reads
+   * them under ordinary names, and the bot stores them in the browser as
+   * `kcp.<key>.<name>` with Path `/plugin/<key>/`, HttpOnly, SameSite
+   * Lax/Strict and at most 30 days. The plugin must protect its
+   * state-changing requests against CSRF itself (token or `Origin` check).
+   */
+  cookieSession?: boolean;
+
+  /**
    * Optional hook called once the SDK has wired its routes but BEFORE
    * `server.listen()`. Use this to register additional Fastify routes.
    */

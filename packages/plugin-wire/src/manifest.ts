@@ -258,6 +258,14 @@ export interface PluginManifest {
   web_ui?: {
     manage_path?: string;
   };
+  /**
+   * The plugin asks for a Cookie Session through the bot's
+   * `/plugin/<key>/` proxy (#287). A request only: cookies cross the
+   * proxy once an admin also grants it, and then only in the bot-owned
+   * namespace `kcp.<key>.` (the plugin sees its own names, unprefixed).
+   * Absent or false: the proxy strips every cookie both ways.
+   */
+  cookie_session?: boolean;
   events_subscribed_global?: string[];
   endpoints?: {
     events?: string;

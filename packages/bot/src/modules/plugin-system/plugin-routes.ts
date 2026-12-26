@@ -1329,6 +1329,67 @@ export async function registerPluginRoutes(
   );
 
   /**
+   * PUT /api/plugins/:id/cookie-session
+   * Body: { granted: boolean }
+   *
+   * Admin grant of a Cookie Session through the /plugin/<key>/ proxy
+   * (#287). Granting needs the manifest to declare `cookie_session: true`
+   * (409 otherwise); revoking always works. Returns
+   * `{ cookieSession: { declared, granted, active } }`.
+   */
+  server.put<{ Params: { id: string }; Body: { granted?: unknown } }>(
+    "/api/plugins/:id/cookie-session",
+    async (request, reply) => {
+      if (!requireCapability(request, reply, "admin")) return;
+      const id = Number(request.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        reply.code(400).send({ error: "invalid id" });
+        return;
+      }
+      const granted = request.body?.granted;
+      if (typeof granted !== "boolean") {
+        reply.code(400).send({ error: "granted must be a boolean" });
+        return;
+      }
+      const outcome = await pluginAdmin.setCookieSessionGranted(
+        id,
+        granted,
+        request.authUserId,
+      );
+      if (!outcome.ok) {
+        switch (outcome.refusal.kind) {
+          case "not_found":
+            reply.code(404).send({ error: "plugin not found" });
+            return;
+          case "feature_not_found":
+            reply.code(404).send({
+              error: `feature '${outcome.refusal.featureKey}' not declared by plugin`,
+            });
+            return;
+          case "validation_failed":
+            reply.code(422).send({
+              error: "config validation failed",
+              fieldErrors: outcome.refusal.fieldErrors,
+            });
+            return;
+          case "conflict":
+            reply.code(409).send({ error: outcome.refusal.message });
+            return;
+          case "override_not_found":
+            reply.code(404).send({ error: "no per-guild override to clear" });
+            return;
+          case "not_toggleable":
+            reply.code(400).send({ error: outcome.refusal.message });
+            return;
+          default:
+            return unhandledRefusal(outcome.refusal);
+        }
+      }
+      return { cookieSession: outcome.value };
+    },
+  );
+
+  /**
    * PUT /api/plugins/:id/scopes — admin approve / deny RPC scopes (PM-3.2).
    *
    * Body: { approved: string[] }. The set is clamped to what the

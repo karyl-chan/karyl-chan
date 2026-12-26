@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Icon } from '@iconify/vue';
 import { AppModal } from '@karyl-chan/ui';
@@ -8,6 +8,8 @@ import {
     generatePluginSetupSecret,
     setPluginApprovedGlobalEventSubs,
     setPluginApprovedScopes,
+    setPluginCookieSessionGranted,
+    type PluginCookieSessionState,
     type PluginDetailRecord,
 } from '../../../api/plugins';
 import { useApprovalSet } from '../../../composables/use-approval-set';
@@ -62,6 +64,33 @@ const {
     approved: () => props.plugin.approvedGlobalEventSubs ?? [],
     save: (approved) => setPluginApprovedGlobalEventSubs(props.plugin.id, approved),
 });
+
+// ─── Cookie Session (#287) ────────────────────────────────────────────
+// The switch can only be turned on while the manifest declares
+// `cookie_session: true`; turning it off is always possible.
+const cookieSessionOverride = ref<PluginCookieSessionState | null>(null);
+const cookieSession = computed<PluginCookieSessionState>(
+    () =>
+        cookieSessionOverride.value ??
+        props.plugin.cookieSession ?? { declared: false, granted: false, active: false },
+);
+const cookieSessionSaving = ref(false);
+const cookieSessionError = ref<string | null>(null);
+
+async function toggleCookieSession(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const granted = input.checked;
+    cookieSessionSaving.value = true;
+    cookieSessionError.value = null;
+    try {
+        cookieSessionOverride.value = await setPluginCookieSessionGranted(props.plugin.id, granted);
+    } catch (err) {
+        input.checked = !granted;
+        cookieSessionError.value = err instanceof Error ? err.message : String(err);
+    } finally {
+        cookieSessionSaving.value = false;
+    }
+}
 
 const setupSecretConfirmOpen = ref(false);
 const setupSecretResultOpen = ref(false);
@@ -224,6 +253,30 @@ function closeSecretResult() {
                 </div>
                 <p v-if="globalSubsError" class="scope-error" role="alert">{{ globalSubsError }}</p>
             </template>
+        </section>
+
+        <section class="section">
+            <h3 class="section-title">{{ t('pluginSecurity.cookieSessionTitle') }}</h3>
+            <p class="section-desc">{{ t('pluginSecurity.cookieSessionDesc') }}</p>
+            <p v-if="!cookieSession.declared && !cookieSession.granted" class="section-desc scope-empty">
+                {{ t('pluginSecurity.cookieSessionNotDeclared') }}
+            </p>
+            <template v-else>
+                <label class="scope-label">
+                    <input
+                        type="checkbox"
+                        class="scope-checkbox"
+                        :checked="cookieSession.granted"
+                        :disabled="cookieSessionSaving || (!cookieSession.granted && !cookieSession.declared)"
+                        @change="toggleCookieSession"
+                    />
+                    <span>{{ t('pluginSecurity.cookieSessionToggle') }}</span>
+                </label>
+                <p v-if="cookieSession.granted && !cookieSession.declared" class="section-desc">
+                    {{ t('pluginSecurity.cookieSessionInactive') }}
+                </p>
+            </template>
+            <p v-if="cookieSessionError" class="scope-error" role="alert">{{ cookieSessionError }}</p>
         </section>
 
         <section class="section">

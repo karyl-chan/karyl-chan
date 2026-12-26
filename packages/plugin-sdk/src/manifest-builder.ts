@@ -389,6 +389,7 @@ export function buildManifest(
     ...(cfg.webUI
       ? { web_ui: { manage_path: cfg.webUI.managePath ?? "/manage" } }
       : {}),
+    ...(cfg.cookieSession === true ? { cookie_session: true } : {}),
     endpoints: {
       plugin_command: "/commands/{command_name}",
       // Always present — SDK mounts /health/detail unconditionally so

@@ -1924,7 +1924,12 @@
         "globalEventsTitle": "全局事件订阅",
         "globalEventsDesc": "plugin 会从「所有服务器与 DM」收到这些事件，不受逐服务器 feature 开关限制。feature 级订阅不会出现在这里——那些只在开启该 feature 的服务器触发。PLUGIN_AUTO_APPROVE=true（默认）时声明即自动批准；下方复选框在关闭 auto-approve 时才实际生效。",
         "globalEventsNone": "此 plugin 未声明任何全局事件订阅。",
-        "globalEventsPendingHint": "{n} 个订阅待批准——批准前 plugin 完全收不到这些事件。"
+        "globalEventsPendingHint": "{n} 个订阅待批准——批准前 plugin 完全收不到这些事件。",
+        "cookieSessionTitle": "Cookie Session",
+        "cookieSessionDesc": "/plugin/ 代理默认会在两个方向剥除所有 cookie。授权后,plugin 自己的 cookie 会在 kcp.<key>.* 命名空间内往返(Path /plugin/<key>/、HttpOnly、SameSite Lax/Strict、最长 30 天);bot 的 cookie 与其他 plugin 的 cookie 一律不转发。",
+        "cookieSessionNotDeclared": "此 plugin 的 manifest 没有要求 cookie session。",
+        "cookieSessionToggle": "允许 cookie session",
+        "cookieSessionInactive": "已授权，但当前的 manifest 已不再要求——在它重新声明前不会转发 cookie。"
     },
     "machineTokens": {
         "title": "机器 token",
