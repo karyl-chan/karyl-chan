@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 
 /**
  * Global colour-scheme controller.
@@ -8,68 +8,89 @@ import { ref, watch } from 'vue';
  *   - `dark`   — force dark tokens, regardless of system.
  *   - `system` — follow `prefers-color-scheme` (the default).
  *
- * Wired up via a `data-theme` attribute on `<html>`. The token sheet
- * (`tokens.css`) reads that attribute alongside the `prefers-color-scheme`
- * media query, so:
- *   - no attribute → media query decides
- *   - `light` → light tokens win, even under system dark
- *   - `dark` → dark tokens win, even under system light
+ * Wired up via a `data-theme` attribute on `<html>`. `ui.css` sets
+ * `color-scheme` from that attribute, and every colour token is a
+ * `light-dark()` pair, so:
+ *   - no attribute → `prefers-color-scheme` decides
+ *   - `light` → light colours, even under system dark
+ *   - `dark` → dark colours, even under system light
  *
  * Persisted to localStorage so the choice survives reloads. Storage is a
  * best-effort side channel — failures (privacy mode, quota, SSR) are
- * swallowed and the in-memory state still works for the current session.
+ * swallowed and the attribute still holds the choice for the session.
  *
- * Singleton: the ref is module-scoped, so every consumer sees the same
- * value and a write from one component fans out to all of them.
+ * The attribute is the state, not this module: the ref follows it through a
+ * MutationObserver. Every consumer sees the same value even when the page
+ * holds two copies of this module (a dev server's dependency prebundling can
+ * make one), or something else sets the attribute; and a choice made in
+ * another tab follows through the `storage` event.
  */
 
 export type ColorScheme = 'light' | 'dark' | 'system';
 
 const STORAGE_KEY = 'karyl:color-scheme';
 
+function parse(value: string | null | undefined): ColorScheme {
+    return value === 'light' || value === 'dark' ? value : 'system';
+}
+
 function readStored(): ColorScheme {
-    if (typeof window === 'undefined') return 'system';
     try {
-        const v = window.localStorage.getItem(STORAGE_KEY);
-        if (v === 'light' || v === 'dark' || v === 'system') return v;
+        return parse(window.localStorage.getItem(STORAGE_KEY));
     } catch {
-        // localStorage may be unavailable (privacy mode, SSR-ish env).
+        // localStorage may be unavailable (privacy mode).
+        return 'system';
     }
-    return 'system';
+}
+
+function store(scheme: ColorScheme): void {
+    try {
+        if (scheme === 'system') window.localStorage.removeItem(STORAGE_KEY);
+        else window.localStorage.setItem(STORAGE_KEY, scheme);
+    } catch {
+        // best-effort; the attribute still holds the choice for this session.
+    }
+}
+
+function applied(): ColorScheme {
+    return parse(document.documentElement.getAttribute('data-theme'));
 }
 
 function apply(scheme: ColorScheme): void {
-    if (typeof document === 'undefined') return;
     const root = document.documentElement;
     if (scheme === 'system') root.removeAttribute('data-theme');
     else root.setAttribute('data-theme', scheme);
 }
 
-const current = ref<ColorScheme>(readStored());
+const current = ref<ColorScheme>('system');
 
 let initialized = false;
 function init(): void {
-    if (initialized) return;
+    if (initialized || typeof document === 'undefined') return;
     initialized = true;
-    apply(current.value);
-    watch(current, (v) => {
-        apply(v);
-        if (typeof window === 'undefined') return;
-        try {
-            if (v === 'system') window.localStorage.removeItem(STORAGE_KEY);
-            else window.localStorage.setItem(STORAGE_KEY, v);
-        } catch {
-            // best-effort; in-memory state still wins for this session.
-        }
+    apply(readStored());
+    current.value = applied();
+    new MutationObserver(() => {
+        current.value = applied();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    window.addEventListener('storage', (event) => {
+        if (event.key === STORAGE_KEY) apply(parse(event.newValue));
     });
 }
 
+function setColorScheme(scheme: ColorScheme): void {
+    current.value = scheme;
+    if (typeof document === 'undefined') return;
+    apply(scheme);
+    store(scheme);
+}
+
+const colorScheme = computed<ColorScheme>({
+    get: () => current.value,
+    set: setColorScheme,
+});
+
 export function useColorScheme() {
     init();
-    return {
-        colorScheme: current,
-        setColorScheme(v: ColorScheme): void {
-            current.value = v;
-        },
-    };
+    return { colorScheme, setColorScheme };
 }
