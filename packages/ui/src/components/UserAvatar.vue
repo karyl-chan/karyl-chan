@@ -1,39 +1,32 @@
 <script setup lang="ts">
 /**
- * UserAvatar — circular avatar `<img>` with letter-initial fallback.
+ * UserAvatar — a person's picture on Master UI's `avatar`: the photo (`avatar-image`) over the initial
+ * (`avatar-fallback`) in one cell, so a photo that fails to load leaves the initial and the box keeps its size.
  *
- * Three animation modes:
- * - `animate="never"` (default): always serve the still frame.
- * - `animate="hover"`: still by default, animated while the cursor is
- *   over the avatar — matches Discord's DM-list behaviour. The hover
- *   state is owned internally; if the caller needs hover state for
- *   other reasons, drive it via `animated` prop instead.
- * - `animate="always"`: always animated (e.g. inside an open profile
- *   card where the user is actively looking at the avatar).
+ * karyl's own part is Discord's animated avatars:
+ * - `animate="never"` (default): always the still frame.
+ * - `animate="hover"`: still, animated while the pointer is over it (Discord's DM list). Drive it from outside
+ *   with `animated` to light up every avatar in a hovered row.
+ * - `animate="always"`: always animated (an open profile card).
+ * A still-only Discord URL is never asked for its animated variant.
  *
- * The "is this asset animated?" check is automatic — non-animated
- * Discord URLs ignore the `&animated=true` param, so we don't need
- * to special-case them in the consumer.
+ * `size` is in pixels and sets `--avatar-size`; the initial scales with it.
  */
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { animatedAvatarUrl, isAnimatedAvatar } from '../lib/avatar';
 
 const props = withDefaults(defineProps<{
-    /** Avatar URL (Discord CDN, or anything else). Null/undefined → fallback. */
+    /** Avatar URL (Discord CDN, or anything else). Null/undefined → the initial. */
     src?: string | null;
-    /** Used to derive the fallback letter when there's no `src`. */
+    /** The person's name: the source of the initial, and the accessible name when `alt` is empty. */
     name?: string | null;
     /** Pixel size of the circle. Default 40. */
     size?: number;
-    /** When and how to swap to the animated variant. */
+    /** When to swap to the animated variant. */
     animate?: 'never' | 'hover' | 'always';
-    /**
-     * Force-override for the "is hovered" half of `animate: hover`.
-     * Lets the parent share hover state across multiple avatars
-     * (e.g. one row hover lighting up all avatars in that row).
-     */
+    /** Overrides the hover half of `animate: hover`. */
     animated?: boolean;
-    /** Alt text. Default empty (avatars are decorative when paired with a label). */
+    /** Accessible name. Empty (default) makes the avatar decorative, for one shown beside the name. */
     alt?: string;
 }>(), {
     src: null,
@@ -41,10 +34,12 @@ const props = withDefaults(defineProps<{
     size: 40,
     animate: 'never',
     animated: undefined,
-    alt: '',
+    alt: ''
 });
 
 const localHover = ref(false);
+const failed = ref(false);
+const loaded = ref(false);
 
 const effectiveSrc = computed<string | null>(() => {
     if (!props.src) return null;
@@ -55,60 +50,41 @@ const effectiveSrc = computed<string | null>(() => {
     return shouldAnimate ? animatedAvatarUrl(props.src) : props.src;
 });
 
+// A new person resets the load state; the still / animated swap of one picture keeps it.
+watch(() => props.src, () => {
+    failed.value = false;
+    loaded.value = false;
+});
+
 const initial = computed<string>(() => {
     const source = (props.name ?? props.alt ?? '').trim();
     if (!source) return '?';
-    // Take the first grapheme — covers CJK / emoji single-char display
-    // names where charAt(0) would split a surrogate pair.
+    // The first grapheme, so a CJK or emoji name does not split a surrogate pair.
     return [...source][0]?.toUpperCase() ?? '?';
 });
 
-const sizeStyle = computed(() => ({
-    width: `${props.size}px`,
-    height: `${props.size}px`,
-    fontSize: `${Math.round(props.size * 0.42)}px`,
-}));
+const showImage = computed(() => !!effectiveSrc.value && !failed.value);
 </script>
 
 <template>
-    <div
-        class="user-avatar"
-        :class="{ 'has-image': !!effectiveSrc }"
-        :style="sizeStyle"
+    <span
+        class="avatar"
+        :style="{ '--avatar-size': `${size}px` }"
+        :role="alt ? 'img' : undefined"
+        :aria-label="alt || undefined"
+        :aria-hidden="alt ? undefined : 'true'"
         @mouseenter="localHover = true"
         @mouseleave="localHover = false"
     >
         <img
-            v-if="effectiveSrc"
-            :src="effectiveSrc"
-            :alt="alt"
+            v-if="showImage"
+            class="avatar-image"
+            :src="effectiveSrc!"
+            alt=""
             draggable="false"
+            @load="loaded = true"
+            @error="failed = true"
         />
-        <span v-else aria-hidden="true">{{ initial }}</span>
-    </div>
+        <span v-if="!showImage || !loaded" class="avatar-fallback">{{ initial }}</span>
+    </span>
 </template>
-
-<style scoped>
-.user-avatar {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    overflow: hidden;
-    background: var(--accent);
-    color: var(--text-on-accent);
-    font-weight: 600;
-    line-height: 1;
-    flex-shrink: 0;
-    user-select: none;
-}
-.user-avatar.has-image {
-    background: var(--bg-surface-2);
-}
-.user-avatar img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-</style>

@@ -1,33 +1,33 @@
 <script setup lang="ts">
 /**
- * AppConfirmDialog — generic confirmation dialog wrapping AppModal.
+ * AppConfirmDialog — a yes/no question on a small Master UI dialog (`dialog-sm`).
  *
- * `closeOnBackdrop` / `closeOnEscape` are automatically disabled when
- * `loading` is true to prevent accidental dismissal during async work.
+ * The message is the dialog's description, and the actions sit in the footer with the confirming one
+ * last: `btn btn-primary`, or `btn btn-primary btn-danger` for a destructive one. While `loading` the
+ * confirming button is busy (`aria-busy`, Master UI draws the spinner) and the dialog cannot be dismissed.
  *
- * Labels (`confirmLabel`, `cancelLabel`, `loadingLabel`) are passed in
- * as props with English defaults — this component does not depend on
- * vue-i18n. Consumers that need translation pass localized strings.
+ * Labels are props with English defaults; this component does not depend on vue-i18n.
  */
-import { Icon } from '@iconify/vue';
 import AppModal from './AppModal.vue';
+import Stack from './Stack.vue';
 
 withDefaults(defineProps<{
     visible: boolean;
     title: string;
     message: string;
     confirmLabel: string;
-    /** Button colour: 'danger' = red, 'primary' = accent (default). */
+    /** `danger` marks a destructive confirmation. */
     confirmVariant?: 'primary' | 'danger';
     loading?: boolean;
-    /** Error message shown in a red box below the message. */
+    /** Error shown under the message. */
     error?: string;
     /** Extra status line, e.g. "Progress: 3 / 10" for batch operations. */
     progress?: string;
-    /** Cancel button label. */
     cancelLabel?: string;
-    /** Label shown on the primary button while `loading`. */
+    /** Label of the confirming button while `loading`. */
     loadingLabel?: string;
+    /** Accessible name of the header's close button. */
+    closeLabel?: string;
 }>(), {
     confirmVariant: 'primary',
     loading: false,
@@ -35,6 +35,7 @@ withDefaults(defineProps<{
     progress: undefined,
     cancelLabel: 'Cancel',
     loadingLabel: 'Loading…',
+    closeLabel: 'Close'
 });
 
 const emit = defineEmits<{
@@ -47,128 +48,45 @@ const emit = defineEmits<{
     <AppModal
         :visible="visible"
         :title="title"
+        :description="message"
+        :close-label="closeLabel"
         :close-on-backdrop="!loading"
         :close-on-escape="!loading"
-        @close="emit('close')"
+        size="sm"
+        @close="loading || emit('close')"
     >
-        <div class="acd-body">
-            <p class="acd-message">{{ message }}</p>
-            <p v-if="progress" class="acd-progress">{{ progress }}</p>
-            <pre v-if="error" class="acd-error" role="alert">{{ error }}</pre>
-            <div class="acd-actions">
-                <button
-                    type="button"
-                    class="acd-btn acd-btn--ghost"
-                    :disabled="loading"
-                    @click="emit('close')"
-                >
-                    {{ cancelLabel }}
-                </button>
-                <button
-                    type="button"
-                    :class="['acd-btn', confirmVariant === 'danger' ? 'acd-btn--danger' : 'acd-btn--primary']"
-                    :disabled="loading"
-                    @click="emit('confirm')"
-                >
-                    <Icon
-                        v-if="loading"
-                        icon="material-symbols:progress-activity"
-                        width="14"
-                        height="14"
-                        class="acd-spin"
-                    />
-                    {{ loading ? loadingLabel : confirmLabel }}
-                </button>
-            </div>
-        </div>
+        <template v-if="progress || error" #default>
+            <Stack gap="sm">
+                <p v-if="progress" class="confirm-progress">{{ progress }}</p>
+                <div v-if="error" class="alert alert-danger" role="alert">
+                    <div class="alert-body">
+                        <p class="alert-description">{{ error }}</p>
+                    </div>
+                </div>
+            </Stack>
+        </template>
+        <template #footer>
+            <button type="button" class="btn" :disabled="loading" @click="emit('close')">
+                {{ cancelLabel }}
+            </button>
+            <button
+                type="button"
+                :class="['btn', 'btn-primary', { 'btn-danger': confirmVariant === 'danger' }]"
+                :aria-busy="loading || undefined"
+                :disabled="loading"
+                @click="emit('confirm')"
+            >
+                {{ loading ? loadingLabel : confirmLabel }}
+            </button>
+        </template>
     </AppModal>
 </template>
 
 <style scoped>
-/* Inner wrapper: flex-column layout + gap. Padding comes from
-   AppModal's body default. */
-.acd-body {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-}
-
-.acd-message {
+.confirm-progress {
     margin: 0;
-    color: var(--text);
-    font-size: 0.9rem;
-    line-height: 1.5;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-secondary);
+    font-variant-numeric: tabular-nums;
 }
-
-.acd-progress {
-    margin: 0;
-    color: var(--text-muted);
-    font-size: 0.85rem;
-}
-
-.acd-error {
-    margin: 0;
-    white-space: pre-wrap;
-    background: color-mix(in srgb, var(--danger, #dc2626) 8%, transparent);
-    border: 1px solid color-mix(in srgb, var(--danger, #dc2626) 30%, transparent);
-    border-radius: var(--radius-base);
-    padding: 0.5rem;
-    font-size: 0.78rem;
-    color: var(--danger, #dc2626);
-    max-height: 12rem;
-    overflow: auto;
-}
-
-.acd-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.5rem;
-    padding-top: 0.25rem;
-    border-top: 1px solid var(--border);
-}
-
-.acd-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    padding: 0.4rem 0.85rem;
-    border-radius: var(--radius-sm);
-    font-size: 0.85rem;
-    font-weight: 500;
-    cursor: pointer;
-}
-.acd-btn:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-}
-
-.acd-btn--ghost {
-    background: none;
-    border: 1px solid var(--border);
-    color: var(--text);
-}
-.acd-btn--ghost:not(:disabled):hover {
-    background: var(--bg-surface-hover);
-}
-
-.acd-btn--primary {
-    background: var(--accent);
-    color: var(--text-on-accent);
-    border: none;
-}
-.acd-btn--primary:not(:disabled):hover {
-    filter: brightness(1.1);
-}
-
-.acd-btn--danger {
-    background: var(--danger, #dc2626);
-    color: #fff;
-    border: none;
-}
-.acd-btn--danger:not(:disabled):hover {
-    filter: brightness(1.1);
-}
-
-@keyframes spin { to { transform: rotate(360deg); } }
-.acd-spin { animation: spin 0.8s linear infinite; }
 </style>

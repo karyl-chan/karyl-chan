@@ -1,41 +1,33 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { Icon } from '@iconify/vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import ChevronDownIcon from '@master/icons-vue/native/16/soft/chevron-down';
 
 /**
- * List-item card with an expandable body — the shared chrome that
- * BehaviorCard and PluginCard each re-implemented (and that PluginCard
- * was the uglier of the two, with a hand-rolled menu and no source
- * stripe).
+ * AppItemCard — a list item that opens in place, built as Master UI prescribes for "headed rows that open in
+ * place": an `accordion` row (a native `<details>` with an `accordion-trigger` summary and its
+ * `accordion-chevron`), put in a `card` (`card-flat`, for cards in a list) because an accordion has no surface
+ * of its own. The browser owns the toggle, its keys and find-in-page; the panel opens to its own height.
  *
- * The component owns:
- *   - Outer card border + radius + background.
- *   - Optional left-edge accent stripe (`accentBar` prop).
- *   - The header row that holds:
- *       - `#leading` slot   (drag handle / lock icon, no click semantics)
- *       - The expand button — chevron + `#title` slot, click toggles `expanded`
- *       - `#trailing` slot  (badges / toggles / menus)
- *   - The body container that mounts the default slot when expanded.
- *   - Disabled-style strikethrough on the title when `disabled` is true.
+ * - `#title`: the row's title, in the summary. Only words go there: a summary holds no controls.
+ * - `#leading` (a drag handle, an icon) and `#trailing` (badges, a switch, a menu) stand in the same row but
+ *   outside the summary, so pressing them never toggles the row and they keep their own roles. The summary
+ *   leaves room for them.
+ * - The default slot is the `accordion-content`; `#footer` is a `card-footer` of actions under it. Both mount
+ *   when the row opens and unmount once it has closed.
  *
- * Everything domain-specific (which badge to show, whether to include a
- * toggle, what's in the form) stays at the caller. This deliberately
- * does NOT take an `enabled` prop or render an internal toggle — those
- * are call-site decisions, and forcing them into the API would push
- * BehaviorCard's protected-system rules and PluginCard's per-status
- * delete-only menu logic up into ui.
+ * karyl's own parts: the controlled `expanded` state, an accent stripe on the start edge (`accentBar`, by tone or
+ * a CSS colour) to mark a source or a kind, and `disabled`, which strikes the title through in muted ink.
  */
-
 export type AccentBarTone = 'neutral' | 'accent' | 'success' | 'warn' | 'danger';
 
 const props = withDefaults(defineProps<{
     /** Controlled expansion. Pair with `@update:expanded`. */
     expanded?: boolean;
-    /** Strike-through + muted title — used by BehaviorCard when off. */
+    /** Strike-through, muted title. */
     disabled?: boolean;
-    /** Left-edge 3px accent stripe. Use to indicate source / kind. */
+    /** Accent stripe on the start edge, by tone. */
     accentBar?: AccentBarTone | null;
-    /** Custom CSS colour for `accentBar` — overrides the tone palette. */
+    /** A CSS colour for the stripe; overrides the tone. */
     accentBarColor?: string;
 }>(), {
     expanded: false,
@@ -46,171 +38,175 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
     (e: 'update:expanded', value: boolean): void;
-    /** Fired regardless of who owns the expanded state. */
+    /** Fired whoever owns the expanded state. */
     (e: 'toggle', next: boolean): void;
 }>();
 
-const rootClass = computed(() => [
-    'app-item-card',
-    {
-        'app-item-card--disabled': props.disabled,
-        'app-item-card--bar': !!props.accentBar || !!props.accentBarColor
-    }
-]);
+const BAR: Record<AccentBarTone, string> = {
+    neutral: 'var(--color-line-mark)',
+    accent: 'var(--color-brand)',
+    success: 'var(--color-success)',
+    warn: 'var(--color-warning)',
+    danger: 'var(--color-danger)'
+};
+const bar = computed(() => props.accentBarColor || (props.accentBar ? BAR[props.accentBar] : ''));
 
-const barStyle = computed(() => {
-    if (props.accentBarColor) return { background: props.accentBarColor };
-    if (!props.accentBar) return undefined;
-    return { background: `var(--app-item-card-bar-${props.accentBar})` };
-});
+const details = ref<HTMLDetailsElement | null>(null);
 
-function toggle(): void {
-    const next = !props.expanded;
+/** The browser toggled the row: report it, then hold the row where the owner keeps it. */
+function onToggle() {
+    const element = details.value;
+    if (!element || element.open === props.expanded) return;
+    const next = element.open;
     emit('update:expanded', next);
     emit('toggle', next);
+    nextTick(() => {
+        if (details.value && details.value.open !== props.expanded) details.value.open = props.expanded;
+    });
 }
+
+// The panel's parts mount when the row opens and stay until it has finished closing.
+const mounted = ref(props.expanded);
+watch(() => props.expanded, async (open) => {
+    if (open) {
+        mounted.value = true;
+        return;
+    }
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    const running = details.value?.getAnimations?.({ subtree: true }) ?? [];
+    await Promise.allSettled(running.map((animation) => animation.finished));
+    if (!props.expanded) mounted.value = false;
+});
+
+// The summary leaves room for the leading and trailing controls that stand over its row.
+const leading = ref<HTMLElement | null>(null);
+const trailing = ref<HTMLElement | null>(null);
+const leadingSize = ref(0);
+const trailingSize = ref(0);
+let observer: ResizeObserver | null = null;
+function measure() {
+    leadingSize.value = leading.value?.offsetWidth ?? 0;
+    trailingSize.value = trailing.value?.offsetWidth ?? 0;
+}
+onMounted(() => {
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    observer = new ResizeObserver(measure);
+    for (const element of [leading.value, trailing.value]) if (element) observer.observe(element);
+});
+onBeforeUnmount(() => observer?.disconnect());
+
+const style = computed(() => ({
+    '--karyl-item-card-bar': bar.value || undefined,
+    '--karyl-item-card-leading': `${leadingSize.value}px`,
+    '--karyl-item-card-trailing': `${trailingSize.value}px`
+}));
 </script>
 
 <template>
-    <article :class="rootClass">
-        <div v-if="accentBar || accentBarColor" class="app-item-card__bar" :style="barStyle" aria-hidden="true"></div>
-        <div class="app-item-card__inner">
-            <header class="app-item-card__head" :class="{ 'app-item-card__head--has-body': expanded }">
-                <div v-if="$slots.leading" class="app-item-card__leading">
-                    <slot name="leading" />
+    <article
+        :class="['card', 'card-flat', 'karyl-item-card', {
+            'karyl-item-card-disabled': disabled,
+            'karyl-item-card-bar': !!bar,
+            'karyl-item-card-has-leading': !!$slots.leading,
+            'karyl-item-card-has-trailing': !!$slots.trailing
+        }]"
+        :style="style"
+    >
+        <div class="accordion">
+            <details ref="details" class="accordion-item" :open="expanded" @toggle="onToggle">
+                <summary class="accordion-trigger karyl-item-card-trigger">
+                    <span class="karyl-item-card-title"><slot name="title" /></span>
+                    <span v-if="$slots.trailing" class="karyl-item-card-room" aria-hidden="true"></span>
+                    <ChevronDownIcon class="icon accordion-chevron" aria-hidden="true" />
+                </summary>
+                <div class="accordion-content karyl-item-card-content">
+                    <template v-if="mounted">
+                        <slot />
+                        <footer v-if="$slots.footer" class="card-footer">
+                            <slot name="footer" />
+                        </footer>
+                    </template>
                 </div>
-                <button
-                    type="button"
-                    class="app-item-card__expander"
-                    :aria-expanded="expanded"
-                    @click="toggle"
-                >
-                    <Icon
-                        :icon="expanded ? 'material-symbols:expand-less-rounded' : 'material-symbols:expand-more-rounded'"
-                        width="18"
-                        height="18"
-                        class="app-item-card__chevron"
-                    />
-                    <span class="app-item-card__title">
-                        <slot name="title" />
-                    </span>
-                </button>
-                <div v-if="$slots.trailing" class="app-item-card__trailing">
-                    <slot name="trailing" />
-                </div>
-            </header>
-            <div v-if="expanded" class="app-item-card__body">
-                <slot />
-                <footer v-if="$slots.footer" class="app-item-card__footer">
-                    <slot name="footer" />
-                </footer>
-            </div>
+            </details>
+        </div>
+        <div v-if="$slots.leading" ref="leading" class="karyl-item-card-leading">
+            <slot name="leading" />
+        </div>
+        <div v-if="$slots.trailing" ref="trailing" class="karyl-item-card-trailing">
+            <slot name="trailing" />
         </div>
     </article>
 </template>
 
 <style scoped>
-.app-item-card {
-    /* Bar tone palette — sourced from semantic tokens so themes flow through. */
-    --app-item-card-bar-neutral: var(--text-muted);
-    --app-item-card-bar-accent: var(--accent);
-    --app-item-card-bar-success: var(--success-text);
-    --app-item-card-bar-warn: var(--warn-text);
-    --app-item-card-bar-danger: var(--danger);
-
-    display: flex;
-    flex-direction: row;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-base);
-    background: var(--bg-surface);
-    overflow: hidden;
-}
-.app-item-card--disabled .app-item-card__title {
-    color: var(--text-muted);
-    text-decoration: line-through;
+/*
+ * The card holds one accordion row: the row's own padding gives it its height, so the card keeps only its
+ * inline padding.
+ */
+.karyl-item-card {
+    --karyl-item-card-row: 3rem;
+    padding-block: 0;
 }
 
-.app-item-card__bar {
+/* The stripe: a bar inside the start edge, clipped by the card's corners. */
+.karyl-item-card-bar {
+    overflow: clip;
+}
+.karyl-item-card-bar::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
     width: 3px;
-    flex-shrink: 0;
-    border-radius: var(--radius-base) 0 0 var(--radius-base);
+    background: var(--karyl-item-card-bar);
 }
 
-.app-item-card__inner {
-    flex: 1;
+/* The summary starts after the leading controls; a gap of its own width stands in for the trailing ones. */
+.karyl-item-card-has-leading .karyl-item-card-trigger {
+    padding-inline-start: calc(var(--karyl-item-card-leading) + var(--spacing-sm));
+}
+.karyl-item-card-title {
+    flex: 1 1 auto;
     min-width: 0;
+}
+.karyl-item-card-room {
+    flex: none;
+    width: var(--karyl-item-card-trailing);
+}
+
+/* The controls stand over the first line of the row, outside the summary. */
+.karyl-item-card-leading,
+.karyl-item-card-trailing {
+    position: absolute;
+    inset-block-start: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+    height: var(--karyl-item-card-row);
+}
+.karyl-item-card-leading {
+    inset-inline-start: var(--card-padding);
+    color: var(--color-text-muted);
+}
+/* Before the chevron: the summary's gap and the chevron's 1rem. */
+.karyl-item-card-trailing {
+    inset-inline-end: calc(var(--card-padding) + 2rem);
+}
+
+/* The panel's parts stand apart; the actions reach the card's end, past the panel's text measure. */
+.karyl-item-card-content {
     display: flex;
     flex-direction: column;
+    gap: var(--spacing-md);
+}
+.karyl-item-card-content > .card-footer {
+    margin-inline-end: -2rem;
 }
 
-.app-item-card__head {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.45rem 0.75rem 0.45rem 0.4rem;
-    background: var(--bg-page);
-    border-bottom: 1px solid transparent;
-}
-.app-item-card__head--has-body {
-    border-bottom-color: var(--border);
-}
-
-.app-item-card__leading {
-    display: inline-flex;
-    align-items: center;
-    flex-shrink: 0;
-}
-
-.app-item-card__expander {
-    flex: 1;
-    min-width: 0;
-    background: none;
-    border: none;
-    text-align: left;
-    cursor: pointer;
-    color: var(--text);
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.25rem 0.1rem;
-    overflow: hidden;
-    font: inherit;
-}
-.app-item-card__expander:hover { color: var(--text-strong); }
-.app-item-card__expander:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -1px;
-    border-radius: var(--radius-sm);
-}
-.app-item-card__chevron {
-    color: var(--text-muted);
-    flex-shrink: 0;
-}
-.app-item-card__title {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    overflow: hidden;
-}
-
-.app-item-card__trailing {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    flex-shrink: 0;
-}
-
-.app-item-card__body {
-    padding: 0.75rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-}
-.app-item-card__footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.5rem;
+.karyl-item-card-disabled .karyl-item-card-title {
+    color: var(--color-text-disabled);
+    text-decoration: line-through;
 }
 </style>

@@ -15,7 +15,8 @@
     "test:typecheck": "tsc -p tsconfig.test.json --noEmit",
     "frontend:build": "pnpm --filter karyl-chan-frontend build",
     "frontend:test": "pnpm --filter karyl-chan-frontend test",
-    "preflight": "pnpm build && pnpm test:typecheck && pnpm test && pnpm frontend:build && pnpm frontend:test"
+    "build:deps": "pnpm --filter \"@karyl-chan/bot^...\" build",
+    "preflight": "pnpm build:deps && pnpm build && pnpm test:typecheck && pnpm test && pnpm frontend:build && pnpm frontend:test"
   },
   "dependencies": {
     "@discordjs/opus": "^0.10.0",

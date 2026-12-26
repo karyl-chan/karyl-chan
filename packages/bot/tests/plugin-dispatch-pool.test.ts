@@ -24,6 +24,16 @@ interface Harness {
   requestCount: number;
 }
 
+async function closedPort(): Promise<number> {
+  const probe = createServer();
+  await new Promise<void>((resolve) =>
+    probe.listen(0, "127.0.0.1", () => resolve()),
+  );
+  const { port } = probe.address() as AddressInfo;
+  await new Promise<void>((resolve) => probe.close(() => resolve()));
+  return port;
+}
+
 async function startServer(): Promise<Harness> {
   const h: Harness = {
     server: null as unknown as Server,
@@ -129,8 +139,9 @@ describe("PluginDispatchPool", () => {
   });
 
   it("retries once on connect-refused (covers plugin recreate gap)", async () => {
-    // Use a port we know nothing is listening on for the first call.
-    const deadPort = h.port + 1;
+    // A port nothing listens on: bind an ephemeral one, then close it.
+    // (h.port + 1 is not safe — another process may hold it.)
+    const deadPort = await closedPort();
     const deadUrl = `http://127.0.0.1:${deadPort}/events`;
     pool = new PluginDispatchPool({
       ...DEFAULT_DISPATCH_POOL_OPTIONS,
