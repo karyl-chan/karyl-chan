@@ -180,6 +180,7 @@ describe("GET /api/plugins — the list assembly, now one Plugin Admin operation
       "dispatch",
       "sdkCompat",
       "eventSubscriptions",
+      "machineManaged",
     ]);
 
     expect(entry.id).toBe(id);

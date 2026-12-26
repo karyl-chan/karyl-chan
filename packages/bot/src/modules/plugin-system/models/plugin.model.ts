@@ -61,6 +61,14 @@ export const Plugin = sequelize.define(
     // One value per plugin, not denormalized across config rows. NULL =
     // never saved / pre-versioning → no staleness signal.
     configSchemaVersion: { type: DataTypes.INTEGER, allowNull: true },
+    // #289 (ADR 0005, migration 018): the provisioning API may change or
+    // remove this row only while it is true. Set on rows that API
+    // creates; the owner hands an existing row over or takes it back.
+    machineManaged: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+    },
   },
   {
     tableName: "plugins",
@@ -95,6 +103,8 @@ export interface PluginRow {
   /** Manifest config_schema_version the admin config was last saved under
    *  (PD-4.3). NULL = never saved / pre-versioning. */
   configSchemaVersion: number | null;
+  /** The provisioning API may change or remove this plugin (#289). */
+  machineManaged: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -136,6 +146,7 @@ function rowOf(model: InstanceType<typeof Plugin>): PluginRow {
     ),
     configSchemaVersion:
       (model.getDataValue("configSchemaVersion") as number | null) ?? null,
+    machineManaged: !!model.getDataValue("machineManaged"),
     createdAt: model.getDataValue("createdAt") as Date,
     updatedAt: model.getDataValue("updatedAt") as Date,
   };
@@ -347,6 +358,21 @@ export const setPluginConfigSchemaVersion = async (
   const row = await Plugin.findByPk(id);
   if (!row) return null;
   await row.update({ configSchemaVersion: version });
+  return rowOf(row);
+};
+
+/**
+ * Mark a plugin machine-managed or not (#289): whether the provisioning
+ * API may change or remove it. Returns the updated row, or null if the
+ * plugin does not exist.
+ */
+export const setPluginMachineManaged = async (
+  id: number,
+  machineManaged: boolean,
+): Promise<PluginRow | null> => {
+  const row = await Plugin.findByPk(id);
+  if (!row) return null;
+  await row.update({ machineManaged });
   return rowOf(row);
 };
 

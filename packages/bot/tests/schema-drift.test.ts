@@ -19,7 +19,8 @@
  * model — add a migration and wire it into the table's migration list.
  * That omission is exactly what turns track (b) red.
  *
- * Scope: the `plugins` table (migrations 001 + 007 + 009 add columns). Other
+ * Scope: the `plugins` table (migrations 001 + 007 + 009 + 018 add columns)
+ * and `services` (018). Other
  * column-migration tables (e.g. `behaviors`: 004/005/006) extend the same
  * TABLES array; `behavior_sessions` (003) is a table-shape migration with
  * its own dedicated test (behavior-session-channel-pk-migration.test.ts).
@@ -37,9 +38,11 @@ import { Plugin } from "../src/modules/plugin-system/models/plugin.model.js";
 // Register the plugin_configs model so sync() creates that table — migration
 // 009 touches it (moves configSchemaVersion off plugin_configs onto plugins).
 import "../src/modules/plugin-system/models/plugin-config.model.js";
+import { Service } from "../src/modules/behavior/models/service.model.js";
 import { up as up001 } from "../src/migrations/001-plugin-approved-rpc-scopes.js";
 import { up as up007 } from "../src/migrations/007-plugin-approved-global-event-subs.js";
 import { up as up009 } from "../src/migrations/009-plugin-config-schema-version-to-plugins.js";
+import { up as up018 } from "../src/migrations/018-machine-managed.js";
 
 const qi = (): QueryInterface => sequelize.getQueryInterface();
 
@@ -66,7 +69,8 @@ const TABLES: {
   {
     name: "plugins",
     // plugins as it stood before 001 (approvedRpcScopes), 007
-    // (approvedGlobalEventSubs) and 009 (configSchemaVersion).
+    // (approvedGlobalEventSubs), 009 (configSchemaVersion) and 018
+    // (machineManaged).
     oldColumns: {
       id: { type: T.INTEGER, autoIncrement: true, primaryKey: true },
       pluginKey: { type: T.TEXT, allowNull: false },
@@ -83,7 +87,20 @@ const TABLES: {
       createdAt: { type: T.DATE, allowNull: false },
       updatedAt: { type: T.DATE, allowNull: false },
     },
-    migrations: [up001, up007, up009],
+    migrations: [up001, up007, up009, up018],
+  },
+  {
+    name: "services",
+    // services as #126 created it, before 018 (machineManaged).
+    oldColumns: {
+      id: { type: T.INTEGER, autoIncrement: true, primaryKey: true },
+      name: { type: T.TEXT, allowNull: false },
+      audience: { type: T.STRING, allowNull: false, unique: true },
+      redirectUrl: { type: T.TEXT, allowNull: false },
+      createdAt: { type: T.DATE, allowNull: false },
+      updatedAt: { type: T.DATE, allowNull: false },
+    },
+    migrations: [up018],
   },
 ];
 
@@ -118,5 +135,9 @@ describe("PM-0.2 schema-drift: model columns are reachable on an old DB via migr
   // so a fresh sync really did create the table we snapshot against.
   it("the Plugin model maps to the plugins table", () => {
     expect(Plugin.getTableName()).toBe("plugins");
+  });
+
+  it("the Service model maps to the services table", () => {
+    expect(Service.getTableName()).toBe("services");
   });
 });

@@ -29,6 +29,7 @@ import { registerVoiceRpcRoutes } from "../voice/voice-rpc.js";
 import { registerVoiceInternalRoutes } from "../voice/voice-internal-routes.js";
 import { registerShardForwardRoutes } from "../plugin-system/shard-forward-routes.js";
 import { registerMachineTokenRoutes } from "../provisioning/machine-token-routes.js";
+import { registerProvisionRoutes } from "../provisioning/provision-routes.js";
 
 /**
  * Dependencies the business modules need to mount their routes. The web
@@ -113,7 +114,7 @@ export async function registerModuleRoutes(
   });
   // public (under /api/auth/, before sign-in): the login page's hint (#146)
   registerLoginTriggerHintRoute(server);
-  await registerPluginRoutes(server, { bot, reconciler });
+  await registerPluginRoutes(server, { bot, reconciler, ownerIds: deps.ownerIds });
   await registerPluginRpcRoutes(server, { bot, dmLimiter, attachmentTimeoutMs: pluginAttachmentTimeoutMs });
   await registerVoiceRpcRoutes(server, { bot });
   // Reverse channel from the standalone voice service (PR-2.3 full split).
@@ -139,6 +140,13 @@ export async function registerModuleRoutes(
   // Owner-only machine token management (ADR 0005); 404 while
   // PROVISION_API_ENABLED is off.
   await registerMachineTokenRoutes(server, {
+    ownerIds: deps.ownerIds,
+    enabled: deps.provisionEnabled,
+  });
+  // The machine setup channel itself (#289); the auth hook lets only a
+  // machine token reach it, and it answers 404 while the API is off.
+  await registerProvisionRoutes(server, {
+    reconciler,
     ownerIds: deps.ownerIds,
     enabled: deps.provisionEnabled,
   });

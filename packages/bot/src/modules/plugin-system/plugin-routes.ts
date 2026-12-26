@@ -5,6 +5,7 @@ import { pluginAdmin, unhandledRefusal } from "./plugin-admin.service.js";
 import { pluginAuthStore, PluginAuthStore } from "./plugin-auth.service.js";
 import {
   requireCapability,
+  requireOwner,
   requirePluginCapability,
 } from "../web-core/route-guards.js";
 import { jwtService } from "../web-core/jwt.service.js";
@@ -122,6 +123,8 @@ function presentedBearerToken(req: FastifyRequest): string | null {
 export interface PluginRoutesOptions {
   bot?: Client;
   reconciler?: import("../command-system/reconcile.service.js").CommandReconciler;
+  /** Bot owners (tests); production reads BOT_OWNER_IDS. */
+  ownerIds?: readonly string[];
 }
 
 export async function registerPluginRoutes(
@@ -1323,6 +1326,82 @@ export async function registerPluginRoutes(
           id: updated.id,
           pluginKey: updated.pluginKey,
           enabled: updated.enabled,
+        },
+      };
+    },
+  );
+
+  /**
+   * PUT /api/plugins/:id/machine-managed — hand the plugin to the
+   * provisioning API (#289, ADR 0005) or take it back.
+   *
+   * Body: { machineManaged: boolean }. Owner only: a machine-managed
+   * plugin's setup secret and switch can be changed, and the plugin
+   * removed, by any machine token allowed its key. Audited as
+   * `plugin.machine_managed` (inside Plugin Admin).
+   */
+  server.put<{ Params: { id: string }; Body: { machineManaged?: unknown } }>(
+    "/api/plugins/:id/machine-managed",
+    async (request, reply) => {
+      if (!requireCapability(request, reply, "admin")) return;
+      if (
+        !requireOwner(
+          request,
+          reply,
+          options.ownerIds,
+          "hand a plugin to the provisioning API",
+        )
+      )
+        return;
+      const id = Number(request.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        reply.code(400).send({ error: "invalid id" });
+        return;
+      }
+      const machineManaged = request.body?.machineManaged;
+      if (typeof machineManaged !== "boolean") {
+        reply.code(400).send({ error: "machineManaged must be a boolean" });
+        return;
+      }
+      const outcome = await pluginAdmin.setMachineManaged(
+        id,
+        machineManaged,
+        request.authUserId,
+      );
+      if (!outcome.ok) {
+        switch (outcome.refusal.kind) {
+          case "not_found":
+            reply.code(404).send({ error: "plugin not found" });
+            return;
+          case "feature_not_found":
+            reply.code(404).send({
+              error: `feature '${outcome.refusal.featureKey}' not declared by plugin`,
+            });
+            return;
+          case "validation_failed":
+            reply.code(422).send({
+              error: "config validation failed",
+              fieldErrors: outcome.refusal.fieldErrors,
+            });
+            return;
+          case "conflict":
+            reply.code(409).send({ error: outcome.refusal.message });
+            return;
+          case "override_not_found":
+            reply.code(404).send({ error: "no per-guild override to clear" });
+            return;
+          case "not_toggleable":
+            reply.code(400).send({ error: outcome.refusal.message });
+            return;
+          default:
+            return unhandledRefusal(outcome.refusal);
+        }
+      }
+      return {
+        plugin: {
+          id: outcome.value.id,
+          pluginKey: outcome.value.pluginKey,
+          machineManaged: outcome.value.machineManaged,
         },
       };
     },

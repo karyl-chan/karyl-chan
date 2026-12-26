@@ -8,6 +8,8 @@ import { sequelize } from "../../../db.js";
  *   - audience：服務 token 的 `aud`，唯一 slug；服務端用它確認 token 是給
  *     自己的
  *   - redirectUrl：登入連結的目的地（https），token 以 `token` query 帶上
+ *   - machineManaged：provisioning API（#289）可以改、刪這個服務；那個 API
+ *     建立的服務為 true，owner 也可以把既有的服務交給機器或收回（migration 018）
  *
  * 每個服務擁有一列 Service Behavior（behavior_definitions 的
  * actionSource='service'、serviceId 指向這裡），與服務同生同滅。新表由
@@ -39,6 +41,11 @@ export const Service = sequelize.define(
       type: DataTypes.TEXT,
       allowNull: false,
     },
+    machineManaged: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+    },
   },
   {
     tableName: "services",
@@ -56,6 +63,8 @@ export interface ServiceRow {
   name: string;
   audience: string;
   redirectUrl: string;
+  /** the provisioning API may change or remove it (#289) */
+  machineManaged: boolean;
   createdAt: Date;
   /** last write — the version an admin edit is based on */
   updatedAt: Date;
@@ -68,6 +77,7 @@ export function rowOfService(model: InstanceType<typeof Service>): ServiceRow {
     name: value<string>("name"),
     audience: value<string>("audience"),
     redirectUrl: value<string>("redirectUrl"),
+    machineManaged: !!value<boolean>("machineManaged"),
     createdAt: value<Date>("createdAt"),
     updatedAt: value<Date>("updatedAt"),
   };
