@@ -15,7 +15,7 @@
     "build:bot": "pnpm --filter @karyl-chan/bot build",
     "test": "pnpm -r test",
     "lint": "pnpm -r --if-present lint",
-    "clean": "pnpm -r exec rm -rf dist build dist-test node_modules && rm -rf node_modules"
+    "clean": "pnpm -r exec node -e \"for (const d of ['dist','build','dist-test','node_modules']) require('fs').rmSync(d,{recursive:true,force:true})\" && node -e \"for (const d of ['node_modules']) require('fs').rmSync(d,{recursive:true,force:true})\""
   },
   "devDependencies": {
     "typescript": "^6.0.3"

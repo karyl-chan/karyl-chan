@@ -7,12 +7,12 @@
   "license": "MIT",
   "scripts": {
     "dev": "vite build && tsx watch src/index.ts",
-    "build": "rm -rf dist && vite build && tsc",
+    "build": "node -e \"for (const d of ['dist']) require('fs').rmSync(d,{recursive:true,force:true})\" && vite build && tsc",
     "build:ui": "vite build",
     "build:server": "tsc",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit && vue-tsc --noEmit -p web/tsconfig.json",
-    "test": "EXAMPLE_DB_PATH=:memory: node --import tsx --test \"tests/**/*.test.ts\""
+    "test": "node --env-file=tests/test.env --import tsx --test \"tests/**/*.test.ts\""
   },
   "engines": {
     "node": ">=22"
