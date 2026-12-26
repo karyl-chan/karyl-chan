@@ -1,4 +1,5 @@
 import { definePlugin, definePluginCommand } from "@karyl-chan/plugin-sdk";
+import { registerWebRoutes } from "./web.js";
 
 // A single slash command: /__PLUGIN_KEY__-ping → "pong 🏓".
 // The handler returns a CommandReply — a plain string is the shortest
@@ -33,4 +34,7 @@ export const plugin = definePlugin({
   // mints the token with exactly these (subject to admin approval).
   rpcMethodsUsed: ["interactions.respond"],
   pluginCommands: [pingCommand],
+  // The service's own pages: karyl login (createServiceLogin), /api/me
+  // and a start page. See src/web.ts.
+  onReady: registerWebRoutes,
 });
