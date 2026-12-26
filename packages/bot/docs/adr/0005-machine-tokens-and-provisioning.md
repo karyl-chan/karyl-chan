@@ -40,3 +40,13 @@ status: accepted
 - 新增 `machine_tokens` 表（由 `sync()` 建立）與 `src/modules/provisioning/`。
 - Fastify logger 只設 level，預設的 request serializer 不記 header，`Authorization` 不會進 log；`tests/web-server.test.ts` 守住這件事。
 - `/api/provision/*` 的實際 route 在 #289；這份 ADR 生效時只有 hook 分支與 404 行為就位。
+
+## 機器是第三種 actor（#289）
+
+ADR 0002 把寫入分成「操作者發起」（Plugin Admin）與「plugin 發起」（Plugin Registry）。機器是第三種 actor，但不另開寫入流程：
+
+- `/api/provision/v1/*`（`provisioning/provision-routes.ts`）掛在 behavior scope 外面，每個 route 在驗證 body 之前自己檢查 `machinePrincipal`、scope 與 `allowedKeys`，不足一律 403。
+- plugin 的寫入經過 `pluginAdmin`：`provisionSetupSecret` 直接收雜湊（bot 從不知道明文），新列帶 `defaultEnabled` 與 `machineManaged`；開關走 `setEnabled`，撤除走 `teardown`（在線的 plugin 照樣拒絕，回 409 `plugin_active`）。
+- Service 的寫入經過 `behavior/service-writes.ts`，它與服務頁的 owner route 共用，接受明確的 actor；稽核的 actor 是 `machine:<tokenId>`，另記 `provision.apply` / `provision.delete`，內容不含雜湊。
+- 只能動 `machineManaged = true` 的 plugin 與 Service（migration 019）；碰到不是的，在寫入任何東西之前回 409 `not_machine_managed`。owner 用 `PUT /api/plugins/:id/machine-managed`、`PUT /api/services/:id/machine-managed` 交出或收回。
+- Service 的 audience 固定是 key，redirect URL 由 bot 組成 `<WEB_BASE_URL>/plugin/<key><redirectPath>`，正規化後必須還在 `/plugin/<key>/` 底下；`NODE_ENV` 不是 production 時允許 http，讓本機開發站走同一套登入。

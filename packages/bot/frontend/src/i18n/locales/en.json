@@ -1136,6 +1136,11 @@
                 },
                 "overviewMeta": {
                     "pluginKey": "Plugin Key",
+                    "machineManaged": "Machine-managed",
+                    "machineManagedOn": "Managed by the provisioning API",
+                    "machineManagedOff": "Managed here only",
+                    "machineManagedGrant": "Hand to machines",
+                    "machineManagedRevoke": "Take back",
                     "author": "Author",
                     "homepage": "Homepage"
                 },
@@ -1781,6 +1786,11 @@
         "created": "Added {name}",
         "trigger": "Trigger",
         "editTrigger": "Edit on the behaviors page",
+        "machineManaged": "Machine-managed",
+        "machineManagedOn": "Managed by the provisioning API",
+        "machineManagedOff": "Managed here only",
+        "machineManagedGrant": "Hand to machines",
+        "machineManagedRevoke": "Take back",
         "audienceChange": "Tokens will carry the new audience: the service must expect it. A trigger still on the default moves to the new name.",
         "field": {
             "name": "Name",

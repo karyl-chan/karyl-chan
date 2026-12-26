@@ -11,7 +11,10 @@ compose, see the SDK's
 
 A plugin is a separate HTTP service. At startup it **registers itself**
 with the bot — manifest + its own reachable URL — authenticated by a
-**one-time setup secret** you mint in the admin UI. After that it
+**setup secret** you mint in the admin UI (or that CI sets through the
+provisioning API, `docs/features/provisioning-api.md`). The secret is not
+one-time: the plugin presents it again on every registration (each
+restart), so it stays in the plugin's `.env` until you rotate it. After that it
 heartbeats every 30s; the bot marks it offline after ~75s of silence
 (`PLUGIN_HEARTBEAT_TIMEOUT_MS`) and recovers it automatically on the next
 heartbeat. The bot needs **no per-plugin configuration**: no bot-side env

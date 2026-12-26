@@ -1,4 +1,5 @@
 import {
+  deactivatePluginByKey,
   deletePlugin,
   findAllPlugins,
   findPluginById,
@@ -8,6 +9,7 @@ import {
   setPluginConfigSchemaVersion,
   setPluginCookieSessionGranted,
   setPluginEnabled as setEnabledModel,
+  setPluginMachineManaged,
   setPluginSetupSecretHash,
   upsertPluginRegistration,
   type PluginRow,
@@ -1292,27 +1294,61 @@ export class PluginAdmin {
   }
 
   /**
+   * Hand a plugin to the provisioning API or take it back (#289,
+   * ADR 0005): an owner action. Audited as `plugin.machine_managed`, only
+   * when the flag changes.
+   */
+  async setMachineManaged(
+    pluginId: number,
+    machineManaged: boolean,
+    actor: string | undefined,
+  ): Promise<AdminOutcome<PluginRow>> {
+    const current = await findPluginById(pluginId);
+    if (!current) return { ok: false, refusal: { kind: "not_found" } };
+    if (current.machineManaged === machineManaged) {
+      return { ok: true, value: current };
+    }
+    const row = await setPluginMachineManaged(pluginId, machineManaged);
+    if (!row) return { ok: false, refusal: { kind: "not_found" } };
+    await recordAudit(
+      actor ?? "system",
+      "plugin.machine_managed",
+      String(pluginId),
+      { pluginKey: row.pluginKey, machineManaged },
+    );
+    return { ok: true, value: row };
+  }
+
+  /**
    * Pre-provision a per-plugin setup secret (POST /api/plugins/setup-
-   * secret). The cleartext is returned exactly once — the bot stores
-   * only the SHA-256 hash — and must be placed in the plugin's .env as
-   * KARYL_PLUGIN_SETUP_SECRET before it can register.
+   * secret, and the provisioning API's PUT apps/:key, #289). The bot
+   * stores only the SHA-256 hash.
    *
    * If the pluginKey has no DB row yet, a placeholder row is
-   * auto-created (status='inactive', enabled=false) so the secret can
-   * be stored before the plugin first registers; the plugin's register
-   * call fills in the real manifest, url, and token later.
+   * auto-created (status='inactive', enabled=`defaultEnabled`, false
+   * unless given; `machineManaged` as given) so the secret can be stored
+   * before the plugin first registers; the plugin's register call fills
+   * in the real manifest, url, and token later. An existing row keeps its
+   * enabled and machineManaged flags — only the hash is replaced.
+   *
+   * `secret` is one of:
+   *   - the operator-supplied cleartext (already validated non-empty by
+   *     the route), returned once as `setupSecret`;
+   *   - undefined, to have a 32-byte hex secret generated and returned;
+   *   - `{ sha256 }`, the hash itself (the provisioning API: the caller
+   *     keeps the cleartext, the bot never sees it) — `setupSecret` is
+   *     then null.
    *
    * Cannot refuse — an unknown key just means a placeholder — so like
    * `listPlugins` this returns its value directly rather than an
-   * {@link AdminOutcome}. `secret` is the operator-supplied cleartext
-   * (already validated non-empty by the route) or undefined to have a
-   * 32-byte hex secret generated.
+   * {@link AdminOutcome}.
    */
   async provisionSetupSecret(
     pluginKey: string,
-    secret: string | undefined,
+    secret: string | { sha256: string } | undefined,
     actor: string | undefined,
-  ): Promise<{ pluginKey: string; setupSecret: string; created: boolean }> {
+    options: { defaultEnabled?: boolean; machineManaged?: boolean } = {},
+  ): Promise<{ pluginKey: string; setupSecret: string | null; created: boolean }> {
     let pluginRow = await findPluginByKey(pluginKey);
     let created = false;
     if (!pluginRow) {
@@ -1323,8 +1359,15 @@ export class PluginAdmin {
         url: "http://placeholder",
         manifestJson: "{}",
         tokenHash: "",
-        defaultEnabled: false,
+        defaultEnabled: options.defaultEnabled ?? false,
       });
+      // The upsert marks a row active (its only other caller is a real
+      // registration); a placeholder has never heartbeated.
+      await deactivatePluginByKey(pluginKey);
+      if (options.machineManaged) {
+        await setPluginMachineManaged(pluginRow.id, true);
+      }
+      invalidatePluginByKey(pluginKey);
       created = true;
       botEventLog.record(
         "info",
@@ -1334,12 +1377,21 @@ export class PluginAdmin {
       );
     }
 
-    const cleartext =
-      typeof secret === "string" && secret.length > 0
-        ? secret
-        : randomBytes(32).toString("hex");
-
-    const hash = createHash("sha256").update(cleartext).digest("hex");
+    let cleartext: string | null;
+    let hash: string;
+    let secretSource: "supplied" | "generated" | "supplied_hash";
+    if (typeof secret === "object") {
+      cleartext = null;
+      hash = secret.sha256.toLowerCase();
+      secretSource = "supplied_hash";
+    } else {
+      cleartext =
+        typeof secret === "string" && secret.length > 0
+          ? secret
+          : randomBytes(32).toString("hex");
+      hash = createHash("sha256").update(cleartext).digest("hex");
+      secretSource = secret ? "supplied" : "generated";
+    }
     await setPluginSetupSecretHash(pluginRow.id, hash);
 
     await recordAudit(
@@ -1348,7 +1400,7 @@ export class PluginAdmin {
       String(pluginRow.id),
       {
         pluginKey,
-        secretSource: secret ? "supplied" : "generated",
+        secretSource,
         placeholderCreated: created,
       },
     );
@@ -1465,6 +1517,8 @@ function assembleAdminListEntry(p: PluginRow) {
     eventSubscriptions: evaluateEventSubscriptionsFromManifestJson(
       p.manifestJson,
     ),
+    // Whether the provisioning API may change or remove it (#289).
+    machineManaged: p.machineManaged,
   };
 }
 
@@ -1507,6 +1561,7 @@ async function assemblePluginDetail(p: PluginRow) {
       enabled: p.enabled,
       lastHeartbeatAt: p.lastHeartbeatAt,
       manifest: safeParseJson(p.manifestJson),
+      machineManaged: p.machineManaged,
     },
     commandSync: pluginRegistry.getCommandSyncState(p.pluginKey),
     dispatch: getDispatchHealth(p.pluginKey),
@@ -1587,6 +1642,8 @@ async function assemblePluginDetailByKey(p: PluginRow) {
         p.manifestJson,
       ),
       eventTransport: adminEventTransportState(p.pluginKey),
+      // Whether the provisioning API may change or remove it (#289).
+      machineManaged: p.machineManaged,
       ...(health ? { health } : {}),
       ...(metrics ? { metrics } : {}),
     },
