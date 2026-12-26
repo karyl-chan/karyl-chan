@@ -13,6 +13,7 @@ commitment).
 | [permissions.md](permissions.md)                   | RPC scopes (requested vs admin-approved) and RBAC capabilities — the plugin trust boundary.                                                                                |
 | [self-host-deployment.md](self-host-deployment.md) | Running your plugin against your own self-hosted bot — official image, compose template, setup-secret flow, register→enable journey, readiness semantics, troubleshooting. |
 | [event-delivery.md](event-delivery.md)             | HTTP and Redis Streams delivery guarantees, register-time negotiation, diagnostics, and the DLQ inspect/replay/purge runbook.                                              |
+| [service-contract.md](service-contract.md)         | The service contract a deployable service follows: `karyl-service.json` (and its schema), idempotent start-up init, env-driven admins, `createServiceLogin`, Authorization-header sessions. |
 
 For the **compatibility policy** (what's stable, what may evolve, the
 pre-1.0 lockstep rule), see the main README's
