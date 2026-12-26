@@ -47,6 +47,16 @@ services:
       BOT_URL: http://karyl-chan-bot:3000
       PLUGIN_URL: http://__PLUGIN_KEY__:3000
       KARYL_PLUGIN_SETUP_SECRET: ${KARYL_PLUGIN_SETUP_SECRET:?mint via the bot admin UI first}
+      # Karyl login (createServiceLogin). The issuer is the bot's
+      # WEB_BASE_URL; its keys are fetched over the compose network.
+      KARYL_ISSUER: http://localhost:3000
+      KARYL_JWKS_URL: http://karyl-chan-bot:3000/.well-known/jwks.json
+      KARYL_AUDIENCE: __PLUGIN_KEY__
+      # The first admins: set by the environment, not by who logs in first.
+      KARYL_ADMIN_DISCORD_IDS: ${BOT_OWNER_IDS}
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env (openssl rand -hex 32)}
+    volumes:
+      - data:/app/data   # the service's state; initialized on every start
     depends_on:
       karyl-chan:
         condition: service_healthy
@@ -58,3 +68,6 @@ services:
       timeout: 5s
       retries: 5
       start_period: 15s
+
+volumes:
+  data:

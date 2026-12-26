@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Ajv } from "ajv";
 
 import {
   scaffold,
@@ -27,6 +28,81 @@ const sdkPackagePath = fileURLToPath(
   new URL("../../plugin-sdk/package.json", import.meta.url),
 );
 const repoRootUrl = new URL("../../../", import.meta.url);
+
+const schemaPath = fileURLToPath(
+  new URL("../../plugin-sdk/schema/karyl-service.schema.json", import.meta.url),
+);
+
+async function validateService(value) {
+  const schema = JSON.parse(await readFile(schemaPath, "utf8"));
+  const validate = new Ajv({ allErrors: true, strict: true }).compile(schema);
+  const ok = validate(value);
+  return { ok, errors: validate.errors };
+}
+
+test("generated project declares itself in a karyl-service.json that passes the schema", async () => {
+  const base = await freshTmp();
+  const targetDir = join(base, "hello-service");
+  await scaffold({ targetDir, name: "Hello" });
+
+  const raw = await readFile(join(targetDir, "karyl-service.json"), "utf8");
+  assert.ok(!raw.includes("__PLUGIN_"));
+  const service = JSON.parse(raw);
+  const { ok, errors } = await validateService(service);
+  assert.equal(ok, true, JSON.stringify(errors));
+  assert.equal(service.key, "hello-service");
+  assert.deepEqual(service.login, { name: "Hello", redirectPath: "/auth/karyl" });
+  assert.equal(
+    service.$schema,
+    "./node_modules/@karyl-chan/plugin-sdk/schema/karyl-service.schema.json",
+  );
+
+  // The declaration matches what the code and image actually do.
+  const pkg = JSON.parse(await readFile(join(targetDir, "package.json"), "utf8"));
+  assert.equal(service.version, pkg.version);
+  const dockerfile = await readFile(join(targetDir, "Dockerfile"), "utf8");
+  assert.equal(Number(/^EXPOSE (\d+)$/m.exec(dockerfile)?.[1]), service.port);
+  assert.match(dockerfile, /COPY package\.json karyl-service\.json/);
+  const web = await readFile(join(targetDir, "src/web.ts"), "utf8");
+  assert.ok(web.includes(`"${service.login.redirectPath}"`));
+  const config = await readFile(join(targetDir, "src/config.ts"), "utf8");
+  for (const secret of service.secrets) assert.ok(config.includes(`process.env.${secret}`));
+});
+
+test("generated project follows the service contract", async () => {
+  const base = await freshTmp();
+  const targetDir = join(base, "contract");
+  await scaffold({ targetDir });
+
+  // Multi-arch image: compile on the build platform, run on the target.
+  const dockerfile = await readFile(join(targetDir, "Dockerfile"), "utf8");
+  assert.match(dockerfile, /^FROM --platform=\$BUILDPLATFORM node:22-alpine AS builder$/m);
+  assert.match(dockerfile, /linux\/arm64/);
+
+  // Idempotent start-up init: migrate, then admins from the environment,
+  // before the plugin starts.
+  const index = await readFile(join(targetDir, "src/index.ts"), "utf8");
+  assert.ok(index.indexOf("initialize(") < index.indexOf("plugin.start("));
+  const config = await readFile(join(targetDir, "src/config.ts"), "utf8");
+  assert.match(config, /process\.env\.KARYL_ADMIN_DISCORD_IDS/);
+  assert.match(config, /process\.env\.KARYL_ISSUER/);
+  assert.match(config, /process\.env\.KARYL_AUDIENCE/);
+
+  // Login through createServiceLogin; the session travels in
+  // Authorization, never in a cookie (karyl-chan#287).
+  const web = await readFile(join(targetDir, "src/web.ts"), "utf8");
+  assert.match(web, /createServiceLogin\(/);
+  assert.match(web, /Authorization: "Bearer "/);
+  const session = await readFile(join(targetDir, "src/session.ts"), "utf8");
+  assert.match(session, /issues\/287/);
+  for (const file of ["src/web.ts", "src/session.ts", "src/index.ts", "src/plugin.ts"]) {
+    const source = await readFile(join(targetDir, file), "utf8");
+    assert.doesNotMatch(source, /set-cookie|setCookie|document\.cookie|headers\.cookie/i, file);
+  }
+
+  const gitignore = await readFile(join(targetDir, ".gitignore"), "utf8");
+  assert.match(gitignore, /^data\/$/m);
+});
 
 test("toPluginKey normalises to the manifest charset", () => {
   assert.equal(toPluginKey("My Cool Plugin"), "my-cool-plugin");
