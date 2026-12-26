@@ -1,0 +1,108 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://unpkg.com/@karyl-chan/plugin-sdk/schema/karyl-service.schema.json",
+  "title": "karyl-service.json",
+  "description": "What a karyl service declares so the deploy tooling can set it up without a person: its key, port, health check, login, what it needs and how to check it is up. See the plugin SDK's docs/service-contract.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["key", "version", "port", "health"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Where this file's schema is, for editors."
+    },
+    "key": {
+      "description": "The service's key: the same rule as a plugin manifest's key. Also its login audience and its /plugin/<key>/ path.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "maxLength": 64
+    },
+    "version": {
+      "description": "The service's version (semver).",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"
+    },
+    "port": {
+      "description": "The port the service listens on inside its container.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "health": {
+      "description": "Liveness path: answers 200 once the process is up.",
+      "$ref": "#/definitions/path"
+    },
+    "login": {
+      "description": "Present when users log in through karyl (createServiceLogin). Left out: the service has no karyl login.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "redirectPath"],
+      "properties": {
+        "name": {
+          "description": "Shown in the bot's login reply.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "redirectPath": {
+          "description": "Where the login link lands, under /plugin/<key>/.",
+          "$ref": "#/definitions/path"
+        }
+      }
+    },
+    "needs": {
+      "description": "What the deploy tooling provides.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "postgres": {
+          "description": "A PostgreSQL database (DATABASE_URL).",
+          "type": "boolean"
+        },
+        "redis": {
+          "description": "A Redis instance (REDIS_URL).",
+          "type": "boolean"
+        },
+        "volumes": {
+          "description": "Named persistent volumes.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]*$",
+            "maxLength": 64
+          }
+        }
+      }
+    },
+    "secrets": {
+      "description": "Environment variables the deploy tooling generates once and keeps (random values).",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/definitions/envName" }
+    },
+    "env": {
+      "description": "Fixed environment variables.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/definitions/envName" },
+      "additionalProperties": { "type": "string" }
+    },
+    "verify": {
+      "description": "Paths that must answer 2xx after a deploy.",
+      "type": "array",
+      "items": { "$ref": "#/definitions/path" }
+    }
+  },
+  "definitions": {
+    "path": {
+      "type": "string",
+      "pattern": "^/[^\\s?#]*$",
+      "maxLength": 512
+    },
+    "envName": {
+      "type": "string",
+      "pattern": "^[A-Z_][A-Z0-9_]*$",
+      "maxLength": 128
+    }
+  }
+}

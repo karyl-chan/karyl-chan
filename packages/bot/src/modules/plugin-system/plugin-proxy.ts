@@ -4,14 +4,21 @@ import { findPluginByKey } from "./models/plugin.model.js";
 import { getCachedPluginByKey } from "./plugin-lookup-cache.js";
 import { preflightPluginTarget } from "./plugin-dispatch-util.js";
 import { getServiceDiscovery } from "../../adapters/registry.js";
+import {
+  forwardPluginCookies,
+  isCookieSessionActive,
+  scopePluginSetCookies,
+} from "./plugin-cookie-session.js";
 
 /** Regex that matches valid pluginKey values (same constraint as plugin.id at register time). */
 export const PLUGIN_KEY_RE = /^[a-z0-9][a-z0-9-]*$/;
 
 /**
  * Request headers the proxy drops before forwarding (HTTP and WebSocket):
- * the bot's session cookie and any client-supplied forwarding chain, which
- * the proxy then replaces with its own `x-forwarded-*` values.
+ * the browser's cookies and any client-supplied forwarding chain, which
+ * the proxy then replaces with its own `x-forwarded-*` values. A plugin
+ * with a Cookie Session gets its own namespace's cookies put back
+ * (`forwardPluginCookies`, plugin-cookie-session.ts).
  */
 export const PROXY_STRIPPED_REQUEST_HEADERS = [
   "x-forwarded-for",
@@ -21,21 +28,6 @@ export const PROXY_STRIPPED_REQUEST_HEADERS = [
   "x-real-ip",
   "cookie",
 ] as const;
-
-/**
- * Scope a plugin's `set-cookie` value to its proxy prefix: any Path is
- * replaced with `/plugin/<key>/` and Domain is dropped, so a plugin cannot
- * set cookies on the bot's root path or domain.
- */
-export function rewritePluginSetCookie(cookie: string, pluginKey: string): string {
-  return (
-    cookie
-      // Remove any existing Path= attribute.
-      .replace(/;\s*Path=[^;]*/gi, "")
-      // Strip Domain= so the cookie is scoped to the current host only.
-      .replace(/;\s*Domain=[^;]*/gi, "") + `; Path=/plugin/${pluginKey}/`
-  );
-}
 
 /**
  * Transient upstream connection-error codes that are safe to retry once
@@ -131,10 +123,11 @@ export function pickEndpoint(pluginKey: string, endpoints: string[]): string {
  * target. On policy violation the proxy returns 502 and does not connect.
  *
  * Header hygiene: hop-by-hop and sensitive forwarding headers are stripped
- * and replaced with canonical values before the request is forwarded. Any
- * set-cookie headers in the upstream response have their Path rewritten to
- * the plugin's proxy prefix and their Domain attribute stripped, so a plugin
- * cannot set cookies on the bot's root domain.
+ * and replaced with canonical values before the request is forwarded.
+ * Cookies follow plugin-cookie-session.ts (#287): none cross the proxy in
+ * either direction unless the plugin has a Cookie Session (declared in its
+ * manifest and granted by an admin), and then only its `kcp.<key>.`
+ * namespace does, with every `set-cookie` validated and rewritten.
  *
  * SSE / WebSocket: long-lived text/event-stream responses will hit the
  * 210-second upstream timeout and be dropped. WebSocket Upgrade requests
@@ -327,6 +320,13 @@ export async function registerPluginProxy(
       const hasRequestBody =
         typeof cl === "string" && cl.length > 0 && cl !== "0";
 
+      // Cookie Session (#287): declared in the manifest AND granted by an
+      // admin; otherwise no cookie crosses the proxy either way.
+      const cookieSession = isCookieSessionActive(plugin);
+      const pluginCookies = cookieSession
+        ? forwardPluginCookies(request.headers.cookie, pluginKey)
+        : undefined;
+
       return reply.from(target, {
         // Generous upstream timeout: a plugin WebUI action may drive a large
         // hosted LLM call (e.g. a ~100s 397B inference) end-to-end. SSE is still
@@ -354,6 +354,7 @@ export async function registerPluginProxy(
           for (const name of PROXY_STRIPPED_REQUEST_HEADERS) {
             delete headers[name];
           }
+          if (pluginCookies !== undefined) headers.cookie = pluginCookies;
           // @fastify/reply-from hands us a content-type with media-type
           // parameters stripped (e.g. "multipart/form-data" without the
           // ; boundary=... part). Plugins that parse multipart uploads
@@ -372,17 +373,16 @@ export async function registerPluginProxy(
         },
 
         rewriteHeaders(headers) {
-          // Rewrite set-cookie headers from the upstream so a plugin cannot
-          // set cookies on the bot's root domain. Path is scoped to the
-          // plugin's proxy prefix; Domain attribute is stripped entirely.
-          const setCookie = headers["set-cookie"];
-          if (setCookie) {
-            const rewrite = (c: string) => rewritePluginSetCookie(c, pluginKey);
-            const rawValues = Array.isArray(setCookie)
-              ? setCookie
-              : [setCookie as string];
-            headers["set-cookie"] = rawValues.map(rewrite);
-          }
+          // Without a Cookie Session every set-cookie is dropped; with one,
+          // only those that fit the plugin's namespace and attribute policy
+          // reach the browser, rewritten (plugin-cookie-session.ts).
+          const scoped = scopePluginSetCookies(
+            headers["set-cookie"] as string | string[] | undefined,
+            pluginKey,
+            { active: cookieSession, secure: request.protocol === "https" },
+          );
+          if (scoped.length > 0) headers["set-cookie"] = scoped;
+          else delete headers["set-cookie"];
           return headers;
         },
 

@@ -12,8 +12,8 @@
  *      its reply and then destroys the socket (no half-open leftovers);
  *   2. per-IP attempt rate (60/min) → 429;
  *   3. Origin, when present, must be the WEB_BASE_URL origin or the
- *      request Host's own origin → else 403 (absent Origin is allowed:
- *      the cookie is stripped, so a non-browser client gains nothing);
+ *      request Host's own origin → else 403 (absent Origin is allowed: a
+ *      non-browser client holds no victim's cookies);
  *   4. plugin row must be `status === 'active'` AND `enabled` → else 404.
  *      This differs from the HTTP proxy on purpose (#271): a disabled
  *      plugin's WebUI still loads, but it gets no WebSocket;
@@ -22,8 +22,9 @@
  *      upstream connection goes to the vetted addresses only (pinned
  *      lookup, no second DNS answer) → policy refusal 502;
  *   7. the upgrade is forwarded with the `/plugin/<key>` prefix removed and
- *      the same header hygiene as the HTTP proxy. A 101 reply is relayed
- *      (set-cookie rewritten) and the two sockets are piped raw — the bot
+ *      the same header and cookie rules as the HTTP proxy
+ *      (plugin-cookie-session.ts). A 101 reply is relayed and the two
+ *      sockets are piped raw — the bot
  *      never parses frames. Any other reply is relayed and the socket
  *      closed. No reply within the handshake timeout → 504.
  *
@@ -61,8 +62,12 @@ import {
   PLUGIN_KEY_RE,
   PROXY_STRIPPED_REQUEST_HEADERS,
   pickEndpoint,
-  rewritePluginSetCookie,
 } from "./plugin-proxy.js";
+import {
+  forwardPluginCookies,
+  isCookieSessionActive,
+  scopePluginSetCookies,
+} from "./plugin-cookie-session.js";
 
 const log = moduleLogger("plugin-ws-proxy");
 
@@ -268,22 +273,31 @@ function refuse(socket: Socket, status: number, error: string): void {
   );
 }
 
-/** Serialize upstream raw headers, rewriting set-cookie and dropping `drop`. */
+/**
+ * Serialize upstream raw headers, dropping `drop`. The plugin's set-cookie
+ * values are replaced by `setCookies` (already scoped, possibly none).
+ */
 function headerLines(
   rawHeaders: string[],
-  pluginKey: string,
+  setCookies: string[],
   drop?: ReadonlySet<string>,
 ): string {
   let out = "";
   for (let i = 0; i + 1 < rawHeaders.length; i += 2) {
     const name = rawHeaders[i];
     const lower = name.toLowerCase();
-    if (drop?.has(lower)) continue;
-    const value =
-      lower === "set-cookie"
-        ? rewritePluginSetCookie(rawHeaders[i + 1], pluginKey)
-        : rawHeaders[i + 1];
-    out += `${name}: ${value}\r\n`;
+    if (lower === "set-cookie" || drop?.has(lower)) continue;
+    out += `${name}: ${rawHeaders[i + 1]}\r\n`;
+  }
+  for (const c of setCookies) out += `Set-Cookie: ${c}\r\n`;
+  return out;
+}
+
+/** The plugin's set-cookie values from raw headers, in order. */
+function rawSetCookies(rawHeaders: string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i + 1 < rawHeaders.length; i += 2) {
+    if (rawHeaders[i].toLowerCase() === "set-cookie") out.push(rawHeaders[i + 1]);
   }
   return out;
 }
@@ -528,8 +542,20 @@ export function attachPluginWsProxy(
     }
     if (closed) return;
 
+    // Cookie Session (#287): same rule as the HTTP proxy.
+    const cookieSession = isCookieSessionActive(plugin);
+    const scopeSetCookies = (raw: string[]) =>
+      scopePluginSetCookies(rawSetCookies(raw), pluginKey, {
+        active: cookieSession,
+        secure: view.protocol === "https",
+      });
+
     const headers: OutgoingHttpHeaders = { ...req.headers };
     for (const name of PROXY_STRIPPED_REQUEST_HEADERS) delete headers[name];
+    const pluginCookies = cookieSession
+      ? forwardPluginCookies(req.headers.cookie, pluginKey)
+      : undefined;
+    if (pluginCookies !== undefined) headers.cookie = pluginCookies;
     headers["x-forwarded-for"] = view.ip;
     headers["x-forwarded-proto"] = view.protocol;
     headers["x-forwarded-host"] = firstHeader(req.headers.host) ?? "";
@@ -573,7 +599,11 @@ export function attachPluginWsProxy(
       logRefused("upstream_refused", res.statusCode, pluginKey);
       socket.write(
         `HTTP/1.1 ${res.statusCode} ${res.statusMessage ?? ""}\r\n` +
-          headerLines(res.rawHeaders, pluginKey, NON_101_DROPPED) +
+          headerLines(
+            res.rawHeaders,
+            scopeSetCookies(res.rawHeaders),
+            NON_101_DROPPED,
+          ) +
           "Connection: close\r\n\r\n",
       );
       res.pipe(socket);
@@ -599,7 +629,7 @@ export function attachPluginWsProxy(
         }
         socket.write(
           `HTTP/1.1 101 ${res.statusMessage || "Switching Protocols"}\r\n` +
-            headerLines(res.rawHeaders, pluginKey) +
+            headerLines(res.rawHeaders, scopeSetCookies(res.rawHeaders)) +
             "\r\n",
         );
         if (upHead.length > 0) socket.write(upHead);

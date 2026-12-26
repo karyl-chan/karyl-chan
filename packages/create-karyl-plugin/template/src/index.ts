@@ -1,3 +1,5 @@
+import { config } from "./config.js";
+import { initialize } from "./init.js";
 import { plugin } from "./plugin.js";
 
 // start() spins up the plugin's HTTP server, and — when
@@ -5,6 +7,16 @@ import { plugin } from "./plugin.js";
 // the heartbeat loop. Reads PORT / HOST / BOT_URL / PLUGIN_URL /
 // KARYL_PLUGIN_SETUP_SECRET from the environment (see .env.example).
 async function main(): Promise<void> {
+  // Idempotent initialization on every start: migrate, then the admins
+  // from KARYL_ADMIN_DISCORD_IDS. Nothing to run by hand when deploying.
+  const state = await initialize({
+    dataDir: config.dataDir,
+    adminIds: config.adminIds,
+  });
+  console.log(
+    `__PLUGIN_KEY__ initialized: schema v${state.schemaVersion}, ${state.admins.length} admin(s)`,
+  );
+
   const started = await plugin.start();
   if (started.lifecycleState() === "serving_dark") {
     console.log(

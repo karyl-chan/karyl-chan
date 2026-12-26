@@ -134,6 +134,18 @@ _Avoid_: 服務的 webhook（它不呼叫服務）
 karyl 簽給一個 Service、證明「這個 Discord 使用者剛透過 karyl 登入」的 JWT（EdDSA）：header `typ: karyl-service+jwt` 與 `kid`；claims 只有 `sub`（Discord user id）、`aud`、`iss`（bot 的公開 base URL）、`jti`、`exp`（120 秒）——它放在 Discord 連結按鈕裡，整個連結不能超過 512 字元，所以不帶名稱與頭像。服務端必須檢查 `typ`、`kid`、`aud`、`iss`、`exp`，並拒絕用過的 `jti`（karyl 不追蹤）。與後台登入 token 共用主金鑰，但靠 `typ` 與 `aud` 互不通用。
 _Avoid_: login token（那是後台登入用的）
 
+**Machine Token（機器 token）**:
+owner 在後台發給 agent 或 CI 的身分（`kcm_` 開頭），只能進機器設定通道 `/api/provision/*`，拿不到任何 admin 或 owner 權限。帶 scope（`provision.read` / `write` / `delete`）與可管理的 key（精確名稱或 `*`），會過期、可撤銷，只存雜湊，明文只在建立時顯示一次。見 ADR 0005。
+_Avoid_: API key、service token（那是給 Service 的登入 JWT）
+
+**Provisioning API（機器設定通道）**:
+機器 token 能呼叫的 `/api/provision/v1/*`：`whoami`，以及以 plugin key 為單位的 `apps/:key`（查詢、冪等套用 `PUT`、撤除 `DELETE`）。一次套用建立或更新 plugin 的 placeholder 列（只收 setup secret 的雜湊與開關）與它的登入 Service（audience 固定是 key，redirect 固定在 `/plugin/<key>/` 底下）。只能動 Machine-managed 的資料。見 `docs/features/provisioning-api.md`、ADR 0005。
+_Avoid_: bootstrap、admin API
+
+**Machine-managed（機器管理）**:
+plugin 或 Service 上的標記（`machineManaged`）：為 true 時 Provisioning API 才能改或刪它。那個 API 建立的資料自動是機器管理；既有的資料由 owner 在 plugin 詳細頁或服務頁「交給機器管理」或「收回」（寫稽核）。
+_Avoid_: 自動管理、managed by CI
+
 **JWKS**:
 `/.well-known/jwks.json` 公開的驗證金鑰集：目前的簽章金鑰與 24 小時內輪換掉的，`kid` 是 RFC 7638 thumbprint。服務遇到不認識的 `kid` 時重新抓一次。
 

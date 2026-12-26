@@ -29,7 +29,8 @@ export type ConfigGroup =
   | "dm"
   | "logging"
   | "voice"
-  | "shard";
+  | "shard"
+  | "provision";
 
 export type Sensitivity = "sensitive" | "semi-sensitive" | "public";
 export type Editability = "env-only" | "runtime-capable" | "runtime-editable";
@@ -541,6 +542,25 @@ export const CONFIG_METADATA: Record<string, ConfigFieldMeta> = {
     editability: "env-only",
     productionRequired: false,
     descriptionKey: "config.logging.level",
+  },
+  // ── provision (machine setup channel, ADR 0005) ───────────────────────────
+  // Security posture, like PLUGIN_AUTO_APPROVE: env-only so the channel
+  // can't be opened (or its address restriction lifted) from the admin UI.
+  "provision.apiEnabled": {
+    group: "provision",
+    envVar: "PROVISION_API_ENABLED",
+    sensitivity: "public",
+    editability: "env-only",
+    productionRequired: false,
+    descriptionKey: "config.provision.apiEnabled",
+  },
+  "provision.allowedCidrs": {
+    group: "provision",
+    envVar: "PROVISION_API_ALLOWED_CIDRS",
+    sensitivity: "public",
+    editability: "env-only",
+    productionRequired: false,
+    descriptionKey: "config.provision.allowedCidrs",
   },
   "voice.ffmpegPath": {
     group: "voice",

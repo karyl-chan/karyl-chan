@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { AppBadge, type BadgeTone } from '@karyl-chan/ui';
-import { type PluginDetailRecord } from '../../../api/plugins';
+import { AppBadge, AppButton, useToastStore, type BadgeTone } from '@karyl-chan/ui';
+import { setPluginMachineManaged, type PluginDetailRecord } from '../../../api/plugins';
 import { safeHref } from '../../../libs/messages/safe-href';
 
 const props = defineProps<{
@@ -12,6 +12,26 @@ const props = defineProps<{
 const { t } = useI18n();
 
 const manifest = computed(() => props.plugin.manifest);
+
+// #289: hand the plugin to the provisioning API (owner only) or take it back.
+const toast = useToastStore();
+const machineManaged = ref(props.plugin.machineManaged ?? false);
+watch(
+    () => props.plugin.machineManaged,
+    (v) => (machineManaged.value = v ?? false),
+);
+const machineSaving = ref(false);
+async function toggleMachineManaged() {
+    machineSaving.value = true;
+    try {
+        const updated = await setPluginMachineManaged(props.plugin.id, !machineManaged.value);
+        machineManaged.value = updated.machineManaged;
+    } catch (err) {
+        toast.show(err instanceof Error ? err.message : String(err));
+    } finally {
+        machineSaving.value = false;
+    }
+}
 
 // Workpack C: health + metrics inline on the overview tab.
 const health = computed(() => props.plugin.health ?? null);
@@ -71,6 +91,17 @@ function formatAge(unixMs: number): string {
                 <div class="meta-row">
                     <dt>{{ t('admin.plugins.lastHeartbeat') }}</dt>
                     <dd>{{ plugin.lastHeartbeatAt ?? t('admin.plugins.neverHeartbeat') }}</dd>
+                </div>
+                <div class="meta-row">
+                    <dt>{{ t('admin.plugins.detail.overviewMeta.machineManaged') }}</dt>
+                    <dd data-test="machine-managed">
+                        <AppBadge :tone="machineManaged ? 'warn' : 'neutral'">
+                            {{ machineManaged ? t('admin.plugins.detail.overviewMeta.machineManagedOn') : t('admin.plugins.detail.overviewMeta.machineManagedOff') }}
+                        </AppBadge>
+                        <AppButton size="sm" variant="ghost" data-test="machine-managed-toggle" :loading="machineSaving" @click="toggleMachineManaged">
+                            {{ machineManaged ? t('admin.plugins.detail.overviewMeta.machineManagedRevoke') : t('admin.plugins.detail.overviewMeta.machineManagedGrant') }}
+                        </AppButton>
+                    </dd>
                 </div>
             </dl>
         </section>

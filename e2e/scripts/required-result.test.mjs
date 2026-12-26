@@ -40,4 +40,17 @@ describe("required E2E TAP inspection", () => {
       ['required marker was absent: "lifecycle"'],
     );
   });
+
+  it("finds a marker containing '#' in Node's escaped TAP names", () => {
+    const output = [
+      "# Subtest: provisioning API E2E (\\#289)",
+      "ok 1 - provisioning API E2E (\\#289)",
+      "# pass 1",
+    ].join("\n");
+
+    assert.deepEqual(
+      inspectRequiredTap(output, "provisioning API E2E (#289)"),
+      [],
+    );
+  });
 });

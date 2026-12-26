@@ -21,10 +21,12 @@
     "./web/vue": {
       "import": "./src/web/vue/index.ts",
       "types": "./src/web/vue/index.ts"
-    }
+    },
+    "./schema/karyl-service.schema.json": "./schema/karyl-service.schema.json"
   },
   "files": [
     "dist",
+    "schema",
     "src/web"
   ],
   "publishConfig": {
@@ -64,6 +66,7 @@
     "@karyl-chan/plugin-sdk-prev": "npm:@karyl-chan/plugin-sdk@0.10.0",
     "@karyl-chan/plugin-wire": "workspace:*",
     "@types/node": "^22.0.0",
+    "ajv": "^8.20.0",
     "discord-api-types": "^0.38.47",
     "ioredis": "^5.4.1",
     "tsup": "^8.5.1",

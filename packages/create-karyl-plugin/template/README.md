@@ -59,12 +59,41 @@ With a secret, readiness becomes 200 only after registration, transport
 startup, `onStart`, and the authenticated ready transition all succeed. The
 compose healthcheck uses readiness, not liveness.
 
+## Service contract
+
+The project follows the karyl service contract (the SDK's
+`docs/service-contract.md`), so deploy tooling can set it up without a
+person:
+
+- `karyl-service.json` declares the key, port, health path, login, what
+  the service needs and what to check after a deploy. It is validated by
+  `@karyl-chan/plugin-sdk/schema/karyl-service.schema.json`.
+- Every start runs an idempotent initialization (`src/init.ts`): migrate
+  first, then make sure the admins listed in `KARYL_ADMIN_DISCORD_IDS`
+  exist. Deploying never needs `exec` or `compose run`.
+- Login goes through `createServiceLogin` (`src/web.ts`): a user sends the
+  bot `!login-__PLUGIN_KEY__`, opens the link, and lands on `/auth/karyl`.
+  It reads `KARYL_ISSUER` (the bot's `WEB_BASE_URL`), `KARYL_AUDIENCE`
+  (= the key) and, when the issuer URL is not reachable from the
+  container, `KARYL_JWKS_URL`.
+- The session is a token the service signs with `SESSION_SECRET`; the page
+  keeps it in `localStorage` and sends it as `Authorization: Bearer …`.
+  No cookies: the bot's plugin proxy strips them until
+  [karyl-chan#287](https://github.com/karyl-chan/karyl-chan/issues/287).
+- The Dockerfile builds for several architectures:
+  `docker buildx build --platform linux/amd64,linux/arm64 .`
+
 ## Layout
 
 | File            | What                                                                      |
 | --------------- | ------------------------------------------------------------------------- |
 | `src/plugin.ts` | `definePlugin({...})` — the manifest + command handlers.                  |
-| `src/index.ts`  | Entry point — calls `plugin.start()`.                                     |
+| `src/index.ts`  | Entry point — initializes, then calls `plugin.start()`.                   |
+| `src/init.ts`   | Idempotent start-up initialization: migrate, then admins.                 |
+| `src/web.ts`    | Karyl login (`/auth/karyl`), `/api/me`, the start page.                   |
+| `src/session.ts`| The service's own session token (`Authorization`, not cookies).           |
+| `src/config.ts` | Every environment variable the service reads.                             |
+| `karyl-service.json` | The service declaration for deploy tooling.                          |
 | `.env.example`  | The environment contract (`BOT_URL`, setup secret, `PLUGIN_URL`, `PORT`). |
 
 ## Next steps

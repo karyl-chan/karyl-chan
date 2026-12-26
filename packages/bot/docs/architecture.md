@@ -534,6 +534,7 @@ plugin-system → feature-toggle / voice                       OK
 builtin-features → feature-toggle / bot-events / voice        OK
 builtin-features ↔ guild-management                           OK   (facade; builtin imports type only)
 dm-inbox → admin / guild-management / bot-events              OK
+provisioning → plugin-system / behavior / admin               OK   (the provisioning API writes through Plugin Admin and the Service writes; audit)
 ```
 
 `plugin-system` never imports `command-system` at runtime — that would

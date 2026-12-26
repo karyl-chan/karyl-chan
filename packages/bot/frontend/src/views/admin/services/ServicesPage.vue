@@ -9,6 +9,7 @@ import {
     createService,
     deleteService,
     listServices,
+    setServiceMachineManaged,
     updateService,
     type ServiceInput,
     type ServiceView,
@@ -150,6 +151,16 @@ async function remove(service: ServiceView) {
     }
 }
 
+// #289: hand a service to the provisioning API or take it back
+async function toggleMachineManaged(service: ServiceView) {
+    try {
+        const updated = await setServiceMachineManaged(service.id, !service.machineManaged);
+        services.value = services.value.map((s) => (s.id === updated.id ? updated : s));
+    } catch (err) {
+        toast.show(err instanceof Error ? err.message : String(err));
+    }
+}
+
 function triggerText(service: ServiceView): string {
     const trigger = service.trigger;
     if (!trigger) return t('services.noTrigger');
@@ -232,6 +243,14 @@ function triggerText(service: ServiceView): string {
                             <span class="mono" data-test="trigger">{{ triggerText(service) }}</span>
                             ·
                             <RouterLink to="/admin/behaviors">{{ t('services.editTrigger') }}</RouterLink>
+                        </dd>
+                        <dt>{{ t('services.machineManaged') }}</dt>
+                        <dd data-test="machine-managed">
+                            {{ service.machineManaged ? t('services.machineManagedOn') : t('services.machineManagedOff') }}
+                            ·
+                            <AppButton size="sm" variant="ghost" data-test="machine-managed-toggle" @click="toggleMachineManaged(service)">
+                                {{ service.machineManaged ? t('services.machineManagedRevoke') : t('services.machineManagedGrant') }}
+                            </AppButton>
                         </dd>
                     </dl>
                 </template>

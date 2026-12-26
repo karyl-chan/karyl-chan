@@ -12,7 +12,8 @@
             "profile": "个人资料",
             "signOut": "退出登录",
             "accountMenu": "账号菜单",
-            "systemSettings": "系统设置"
+            "systemSettings": "系统设置",
+            "machineTokens": "机器 token"
         },
         "mobile": {
             "openMenu": "打开菜单",
@@ -971,7 +972,8 @@
                 "admin": "Admin",
                 "rcon": "RCON",
                 "botEvents": "Bot 事件",
-                "dm": "DM 系统"
+                "dm": "DM 系统",
+                "provision": "配置通道"
             },
             "jwtKey": {
                 "title": "JWT 签名密钥",
@@ -1134,6 +1136,11 @@
                 },
                 "overviewMeta": {
                     "pluginKey": "Plugin Key",
+                    "machineManaged": "机器管理",
+                    "machineManagedOn": "交给 provisioning API 管理",
+                    "machineManagedOff": "只由后台管理",
+                    "machineManagedGrant": "交给机器管理",
+                    "machineManagedRevoke": "收回",
                     "author": "作者",
                     "homepage": "首页"
                 },
@@ -1779,6 +1786,11 @@
         "created": "已新增 {name}",
         "trigger": "触发",
         "editTrigger": "到 behaviors 页修改",
+        "machineManaged": "机器管理",
+        "machineManagedOn": "交给 provisioning API 管理",
+        "machineManagedOff": "只由后台管理",
+        "machineManagedGrant": "交给机器管理",
+        "machineManagedRevoke": "收回",
         "audienceChange": "token 会带新的 audience，服务端必须跟着改。仍是默认值的触发会改成新名称。",
         "field": {
             "name": "名称",
@@ -1854,6 +1866,10 @@
             "enabled": "DM 功能是否启用",
             "rateLimit": "DM 速率限制（每分钟）",
             "maxHistory": "DM 历史消息缓存条数"
+        },
+        "provision": {
+            "apiEnabled": "启用配置通道（/api/provision）与机器 token",
+            "allowedCidrs": "机器 token 可以调用配置通道的 IP / CIDR（空白：不限）"
         }
     },
     "allServers": {
@@ -1918,6 +1934,63 @@
         "globalEventsTitle": "全局事件订阅",
         "globalEventsDesc": "plugin 会从「所有服务器与 DM」收到这些事件，不受逐服务器 feature 开关限制。feature 级订阅不会出现在这里——那些只在开启该 feature 的服务器触发。PLUGIN_AUTO_APPROVE=true（默认）时声明即自动批准；下方复选框在关闭 auto-approve 时才实际生效。",
         "globalEventsNone": "此 plugin 未声明任何全局事件订阅。",
-        "globalEventsPendingHint": "{n} 个订阅待批准——批准前 plugin 完全收不到这些事件。"
+        "globalEventsPendingHint": "{n} 个订阅待批准——批准前 plugin 完全收不到这些事件。",
+        "cookieSessionTitle": "Cookie Session",
+        "cookieSessionDesc": "/plugin/ 代理默认会在两个方向剥除所有 cookie。授权后,plugin 自己的 cookie 会在 kcp.<key>.* 命名空间内往返(Path /plugin/<key>/、HttpOnly、SameSite Lax/Strict、最长 30 天);bot 的 cookie 与其他 plugin 的 cookie 一律不转发。",
+        "cookieSessionNotDeclared": "此 plugin 的 manifest 没有要求 cookie session。",
+        "cookieSessionToggle": "允许 cookie session",
+        "cookieSessionInactive": "已授权，但当前的 manifest 已不再要求——在它重新声明前不会转发 cookie。"
+    },
+    "machineTokens": {
+        "title": "机器 token",
+        "subtitle": "给 agent 与 CI 使用配置通道（/api/provision）的身份。机器 token 进不了管理 API。",
+        "empty": "还没有机器 token。",
+        "revoke": "撤销",
+        "revokeTitle": "撤销机器 token",
+        "revokeMessage": "撤销“{name}”（{prefix}…）？之后用它的请求都会得到 401。",
+        "revoked": "已撤销“{name}”。",
+        "never": "从未",
+        "status": {
+            "active": "有效",
+            "expired": "已过期",
+            "revoked": "已撤销"
+        },
+        "scope": {
+            "read": "读取配置状态",
+            "write": "创建与修改",
+            "delete": "移除"
+        },
+        "field": {
+            "name": "名称",
+            "namePlaceholder": "agent-local",
+            "scopes": "权限范围",
+            "allowedKeys": "可管理的 key",
+            "allowedKeysPlaceholder": "karyl-radio, karyl-reminder",
+            "allowedKeysHint": "以逗号分隔的精确 key，或用 * 代表全部。",
+            "expiresInDays": "有效天数",
+            "expiresAt": "到期",
+            "lastUsed": "最后使用",
+            "revokedAt": "撤销时间"
+        },
+        "create": {
+            "button": "新增 token",
+            "title": "新增机器 token",
+            "body": "token 只会显示一次。只给它需要的最少权限与精确的 key。",
+            "submit": "创建",
+            "resultTitle": "已创建机器 token",
+            "tokenLabel": "Token",
+            "copy": "复制",
+            "copied": "已复制",
+            "onceWarning": "token 只会显示这一次，请现在存进 agent 或 CI 的 secret 存储处。",
+            "acknowledge": "我已存好 token",
+            "done": "完成",
+            "wildcardWarning": "* 加上 provision.write 可以创建任何 plugin；PLUGIN_AUTO_APPROVE 开启时，它声明的 RPC scope 会全部自动批准。生产环境请列出精确的 key。"
+        },
+        "error": {
+            "name": "1–64 个字母数字、'.'、'_' 或 '-'",
+            "scopes": "至少选一个权限范围",
+            "allowedKeys": "小写 key（字母数字与 -）或 *",
+            "expiresInDays": "1–{max} 的整数天数"
+        }
     }
 }

@@ -85,6 +85,8 @@ export interface PluginRecord {
   enabled: boolean;
   lastHeartbeatAt: string | null;
   manifest: PluginManifest | null;
+  /** The provisioning API (#289) may change or remove it. */
+  machineManaged?: boolean;
   /** RPC scopes the manifest declares (the *requested* set). */
   rpcMethods?: string[];
   /** Admin-approved subset the issued token actually carries (PM-3.1). */
@@ -93,6 +95,8 @@ export interface PluginRecord {
   /** requested − approved: scopes still awaiting admin approval. */
   pendingRpcScopes?: string[];
   pendingGlobalEventSubs?: string[];
+  /** Cookie Session request / admin grant (#287). */
+  cookieSession?: PluginCookieSessionState;
   /** Server-wide PLUGIN_AUTO_APPROVE (default on): scopes/global-subs are
    *  granted at register time with no operator review — the Security tab
    *  shows a notice so an empty "pending" list reads as auto-approved. */
@@ -295,6 +299,22 @@ export async function setPluginEnabled(
   });
   const body = await jsonOrThrow<{
     plugin: { id: number; pluginKey: string; enabled: boolean };
+  }>(r);
+  return body.plugin;
+}
+
+/** PUT /api/plugins/:id/machine-managed — hand to / take back from the provisioning API (owner only). */
+export async function setPluginMachineManaged(
+  id: number,
+  machineManaged: boolean,
+): Promise<{ id: number; pluginKey: string; machineManaged: boolean }> {
+  const r = await authedFetch(`/api/plugins/${id}/machine-managed`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ machineManaged }),
+  });
+  const body = await jsonOrThrow<{
+    plugin: { id: number; pluginKey: string; machineManaged: boolean };
   }>(r);
   return body.plugin;
 }
@@ -516,6 +536,29 @@ export interface GlobalEventSubState {
   requested: string[];
   approved: string[];
   pending: string[];
+}
+
+/** A plugin's Cookie Session through the /plugin/<key>/ proxy (#287). */
+export interface PluginCookieSessionState {
+  /** The manifest declares `cookie_session: true`. */
+  declared: boolean;
+  /** An admin granted it. */
+  granted: boolean;
+  /** Both: the proxy forwards the plugin's cookie namespace. */
+  active: boolean;
+}
+
+export async function setPluginCookieSessionGranted(
+  id: number,
+  granted: boolean,
+): Promise<PluginCookieSessionState> {
+  const r = await authedFetch(`/api/plugins/${id}/cookie-session`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ granted }),
+  });
+  const body = await jsonOrThrow<{ cookieSession: PluginCookieSessionState }>(r);
+  return body.cookieSession;
 }
 
 export async function setPluginApprovedGlobalEventSubs(

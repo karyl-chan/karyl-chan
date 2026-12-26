@@ -155,6 +155,22 @@ export {
 } from "./verify-plugin-session.js";
 export type { PluginSessionClaims } from "./verify-plugin-session.js";
 
+// Service login (#290): verify the Service Token a self-hosted service
+// receives when a user logs in to it through karyl. See
+// docs/service-contract.md.
+export {
+  createServiceLogin,
+  createMemoryReplayStore,
+  SERVICE_TOKEN_TYPE,
+} from "./service-login.js";
+export type {
+  ServiceLogin,
+  ServiceLoginOptions,
+  ServiceLoginResult,
+  ServiceLoginFailureReason,
+  ServiceLoginReplayStore,
+} from "./service-login.js";
+
 // Lifecycle + observability types.
 export type {
   PluginContext,

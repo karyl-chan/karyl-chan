@@ -166,38 +166,51 @@ const ajv = new Ajv({
  * else, so neither setting reaches another route family.
  */
 export function installBehaviorRouteValidation(scope: FastifyInstance): void {
+  installBehaviorRouteValidator(scope);
+  scope.setErrorHandler<FastifyError>((error, _request, reply) => renderBehaviorRouteError(error, reply));
+}
+
+/** Only the strict validator, for a scope with an error handler of its own. */
+export function installBehaviorRouteValidator(scope: FastifyInstance): void {
   scope.setValidatorCompiler(({ schema }) => ajv.compile(schema as object));
-  scope.setErrorHandler<FastifyError>((error, _request, reply) => {
-    if (error instanceof BehaviorApiError) {
-      return sendBehaviorError(reply, error);
-    }
-    if (error.validation) {
-      return sendBehaviorError(
-        reply,
-        schemaRefusal(error.validation as unknown as ErrorObject[]),
-      );
-    }
-    // A model validator caught what the route checks should have — still
-    // the caller's input, not a server fault.
-    if (error instanceof SequelizeValidationError) {
-      return sendBehaviorError(
-        reply,
-        new BehaviorApiError(
-          "validation_failed",
-          error.errors[0]?.message ?? error.message,
-          error.errors[0]?.path ?? undefined,
-        ),
-      );
-    }
-    // Framework-level request refusals (unparseable JSON, unsupported
-    // content type, body too large): the request is at fault, keep the
-    // status Fastify chose.
-    const status = error.statusCode ?? 500;
-    if (status >= 400 && status < 500) {
-      return reply
-        .code(status)
-        .send(new BehaviorApiError("validation_failed", error.message).toBody());
-    }
-    return reply.send(error);
-  });
+}
+
+/**
+ * The behavior scope's error handler: a BehaviorApiError, a schema
+ * failure or a model validation as `{ error: { code, message, field? } }`.
+ * Exported for a scope that shares the contract and adds refusals of its
+ * own (the provisioning API, #289).
+ */
+export function renderBehaviorRouteError(error: FastifyError, reply: FastifyReply): FastifyReply {
+  if (error instanceof BehaviorApiError) {
+    return sendBehaviorError(reply, error);
+  }
+  if (error.validation) {
+    return sendBehaviorError(
+      reply,
+      schemaRefusal(error.validation as unknown as ErrorObject[]),
+    );
+  }
+  // A model validator caught what the route checks should have — still
+  // the caller's input, not a server fault.
+  if (error instanceof SequelizeValidationError) {
+    return sendBehaviorError(
+      reply,
+      new BehaviorApiError(
+        "validation_failed",
+        error.errors[0]?.message ?? error.message,
+        error.errors[0]?.path ?? undefined,
+      ),
+    );
+  }
+  // Framework-level request refusals (unparseable JSON, unsupported
+  // content type, body too large): the request is at fault, keep the
+  // status Fastify chose.
+  const status = error.statusCode ?? 500;
+  if (status >= 400 && status < 500) {
+    return reply
+      .code(status)
+      .send(new BehaviorApiError("validation_failed", error.message).toBody());
+  }
+  return reply.send(error);
 }
