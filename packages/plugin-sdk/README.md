@@ -692,6 +692,32 @@ roughly 30 seconds.
 
 ---
 
+## Service login (`createServiceLogin`)
+
+A self-hosted service that logs users in through karyl verifies the
+Service Token from its login redirect with `createServiceLogin`, which
+does every check `packages/bot/docs/features/service-login.md` requires
+(EdDSA, `typ: karyl-service+jwt`, key by `kid` from the bot's JWKS,
+`aud`, `iss`, `exp`, single-use `jti`) and never throws:
+
+```ts
+import { createServiceLogin } from "@karyl-chan/plugin-sdk";
+
+const login = createServiceLogin({
+  audience: process.env.KARYL_AUDIENCE ?? "hello",
+  issuer: process.env.KARYL_ISSUER,
+});
+const result = await login.verify(token);
+// { ok: true, userId, jti, expiresAt }
+// | { ok: false, reason: "invalid" | "not_allowed" | "issuer_not_configured", detail }
+```
+
+The service contract (`karyl-service.json` and its schema at
+`@karyl-chan/plugin-sdk/schema/karyl-service.schema.json`, start-up
+init, admins from `KARYL_ADMIN_DISCORD_IDS`, sessions over
+`Authorization` instead of cookies) is in
+[docs/service-contract.md](docs/service-contract.md).
+
 ## Behavior webhook receivers
 
 A behavior's webhook action POSTs to a URL the admin saves, and shows the

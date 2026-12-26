@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/@karyl-chan/plugin-sdk/schema/karyl-service.schema.json",
+  "key": "__PLUGIN_KEY__",
+  "version": "0.1.0",
+  "port": 3000,
+  "health": "/health",
+  "login": { "name": "__PLUGIN_NAME__", "redirectPath": "/auth/karyl" },
+  "needs": { "postgres": false, "redis": false, "volumes": ["data"] },
+  "secrets": ["SESSION_SECRET"],
+  "env": { "NODE_ENV": "production" },
+  "verify": ["/health", "/"]
+}
