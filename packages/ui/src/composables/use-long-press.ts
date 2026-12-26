@@ -38,10 +38,9 @@ export function useLongPress(options: UseLongPressOptions = {}): LongPressBindin
     let timer: ReturnType<typeof setTimeout> | null = null;
 
     function start(event: TouchEvent, action: (info: LongPressInfo) => void) {
-        if (event.touches.length !== 1) return;
-        const touch = event.touches[0];
+        const touch = event.touches.length === 1 ? event.touches[0] : undefined;
         const target = event.currentTarget as HTMLElement | null;
-        if (!target) return;
+        if (!touch || !target) return;
         const info: LongPressInfo = { x: touch.clientX, y: touch.clientY, target };
         if (timer) clearTimeout(timer);
         timer = setTimeout(() => {
