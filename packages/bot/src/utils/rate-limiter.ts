@@ -39,6 +39,17 @@ export class RateLimiter {
         return false;
     }
 
+    /**
+     * Whether `key` has used up its window, without counting this as an
+     * action — for a gate checked before work whose failures alone are
+     * counted (with isRateLimited).
+     */
+    isAtLimit(key: string): boolean {
+        const now = Date.now();
+        const recent = (this.rateLimiter.get(key) || []).filter(time => now - time < this.rateLimit.windowMs);
+        return recent.length >= this.rateLimit.max;
+    }
+
     cleanup(): void {
         const now = Date.now();
         for (const [key, timestamps] of this.rateLimiter.entries()) {

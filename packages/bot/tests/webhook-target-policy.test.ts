@@ -15,6 +15,7 @@ const { resolveWebhookTarget, ineffectiveAllowlistEntries, HostPolicyError } =
 const { parseAllowlistEntries } = await import(
   "../src/utils/webhook-allowlist.js"
 );
+const WEBHOOK = { name: "WEBHOOK_PRIVATE_ALLOWLIST" };
 
 const mockedLookup = vi.mocked(lookup);
 
@@ -27,7 +28,7 @@ function stubResolve(...addresses: string[]) {
   );
 }
 
-const allow = (...entries: string[]) => parseAllowlistEntries(entries);
+const allow = (...entries: string[]) => parseAllowlistEntries(entries, WEBHOOK);
 
 async function refusal(
   url: string,

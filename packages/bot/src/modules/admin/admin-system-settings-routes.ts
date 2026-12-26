@@ -26,6 +26,7 @@ const GROUP_ORDER: ConfigGroup[] = [
   "crypto",
   "jwt",
   "plugin",
+  "provision",
   "behavior",
   "admin",
   "rcon",
