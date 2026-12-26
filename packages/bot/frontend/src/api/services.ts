@@ -20,6 +20,8 @@ export interface ServiceView extends ServiceInput {
   /** Its Service Behavior on the behaviors page. */
   behaviorId: number | null;
   trigger: ServiceTriggerView | null;
+  /** The provisioning API (#289) may change or remove it. */
+  machineManaged?: boolean;
   createdAt: string;
   /** Send back as `ifUpdatedAt` to refuse a stale edit. */
   updatedAt: string;
@@ -59,4 +61,12 @@ export async function updateService(id: number, patch: ServicePatch): Promise<Se
 export async function deleteService(id: number): Promise<void> {
   const r = await send("DELETE", `/api/services/${id}`);
   if (!r.ok) await jsonOrThrow(r);
+}
+
+/** Hand the service to the provisioning API (#289) or take it back; owner only. */
+export async function setServiceMachineManaged(id: number, machineManaged: boolean): Promise<ServiceView> {
+  const { service } = await jsonOrThrow<{ service: ServiceView }>(
+    await send("PUT", `/api/services/${id}/machine-managed`, { machineManaged }),
+  );
+  return service;
 }

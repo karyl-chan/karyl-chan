@@ -1136,6 +1136,11 @@
                 },
                 "overviewMeta": {
                     "pluginKey": "Plugin Key",
+                    "machineManaged": "机器管理",
+                    "machineManagedOn": "交给 provisioning API 管理",
+                    "machineManagedOff": "只由后台管理",
+                    "machineManagedGrant": "交给机器管理",
+                    "machineManagedRevoke": "收回",
                     "author": "作者",
                     "homepage": "首页"
                 },
@@ -1781,6 +1786,11 @@
         "created": "已新增 {name}",
         "trigger": "触发",
         "editTrigger": "到 behaviors 页修改",
+        "machineManaged": "机器管理",
+        "machineManagedOn": "交给 provisioning API 管理",
+        "machineManagedOff": "只由后台管理",
+        "machineManagedGrant": "交给机器管理",
+        "machineManagedRevoke": "收回",
         "audienceChange": "token 会带新的 audience，服务端必须跟着改。仍是默认值的触发会改成新名称。",
         "field": {
             "name": "名称",

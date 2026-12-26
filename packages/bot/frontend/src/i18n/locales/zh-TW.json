@@ -1136,6 +1136,11 @@
                 },
                 "overviewMeta": {
                     "pluginKey": "Plugin Key",
+                    "machineManaged": "機器管理",
+                    "machineManagedOn": "交給 provisioning API 管理",
+                    "machineManagedOff": "只由後台管理",
+                    "machineManagedGrant": "交給機器管理",
+                    "machineManagedRevoke": "收回",
                     "author": "作者",
                     "homepage": "首頁"
                 },
@@ -1781,6 +1786,11 @@
         "created": "已新增 {name}",
         "trigger": "觸發",
         "editTrigger": "到 behaviors 頁修改",
+        "machineManaged": "機器管理",
+        "machineManagedOn": "交給 provisioning API 管理",
+        "machineManagedOff": "只由後台管理",
+        "machineManagedGrant": "交給機器管理",
+        "machineManagedRevoke": "收回",
         "audienceChange": "token 會帶新的 audience，服務端必須跟著改。仍是預設值的觸發會改成新名稱。",
         "field": {
             "name": "名稱",
