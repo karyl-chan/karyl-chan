@@ -13,7 +13,8 @@ export type GroupKey =
   | "admin"
   | "rcon"
   | "botEvents"
-  | "dm";
+  | "dm"
+  | "provision";
 
 export type Sensitivity = "sensitive" | "semi-sensitive" | "public";
 export type Editability = "env-only" | "runtime-capable" | "runtime-editable";

@@ -34,6 +34,8 @@ export interface CurrentUser {
   note: string | null;
   profile: AdminUserProfile | null;
   capabilities: string[];
+  /** PROVISION_API_ENABLED: whether the machine-token page exists (ADR 0005). */
+  provisionApiEnabled?: boolean;
 }
 
 export interface AdminUserList {

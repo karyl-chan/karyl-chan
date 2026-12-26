@@ -39,6 +39,8 @@ export interface AdminManagementRoutesOptions {
   bot?: Client;
   /** Override owner ids for tests; production uses ownerIds. */
   ownerIds?: string[];
+  /** Override PROVISION_API_ENABLED for tests. */
+  provisionEnabled?: boolean;
 }
 
 interface UserProfile {
@@ -109,6 +111,8 @@ export async function registerAdminManagementRoutes(
 ): Promise<void> {
   const { bot } = options;
   const ownerIds = options.ownerIds ?? config.bot.ownerIds;
+  const provisionApiEnabled =
+    options.provisionEnabled ?? config.provision.apiEnabled;
   // Current session's identity + computed capability set. Used by the
   // frontend to render the avatar button, the profile page, and to gate
   // capability-aware UI elements without re-walking authorized_users on
@@ -131,6 +135,8 @@ export async function registerAdminManagementRoutes(
       note: row?.note ?? null,
       profile,
       capabilities: [...(request.authCapabilities ?? new Set())],
+      // Whether the owner's machine-token page exists (ADR 0005).
+      provisionApiEnabled,
     };
   });
 

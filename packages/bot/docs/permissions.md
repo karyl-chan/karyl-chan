@@ -132,6 +132,31 @@ On the bot side, capabilities are enforced at the HTTP route layer by
 `plugin:*` tokens are checked by the plugin itself using the SDK's
 `hasPluginCapability`.
 
+## C. Machine tokens
+
+A **machine token** (`kcm_…`) is the identity an agent or CI uses on the
+machine setup channel, `/api/provision/*`
+([ADR 0005](adr/0005-machine-tokens-and-provisioning.md)). It is not part
+of the capability system:
+
+- Only the bot owner issues and revokes them (admin page **Machine
+  tokens**, `/api/machine-tokens`). A bot with no owner configured refuses
+  to issue any — the dev bypass's synthetic admin is not an owner.
+- A machine token is accepted only on `/api/provision/*`. There it sets
+  `request.machinePrincipal` (its scopes `provision.read` /
+  `provision.write` / `provision.delete` and its allowed keys) and never
+  `authUserId` / capabilities, so `requireCapability` and `requireOwner`
+  refuse it. Sent to any other `/api` path it gets 401.
+- The channel is off unless `PROVISION_API_ENABLED=true`, and
+  `PROVISION_API_ALLOWED_CIDRS` can restrict the client addresses.
+- Tokens expire (90 days by default, at most 365), can be revoked, and
+  are stored only as a sha256 hash; the plaintext is shown once.
+
+**What a token can reach in practice:** with `PLUGIN_AUTO_APPROVE` on
+(the default), a token holding `provision.write` and `allowedKeys: ["*"]`
+can create a new plugin whose declared RPC scopes are then all approved
+automatically. Give production tokens exact keys, not `*`.
+
 ## Source
 
 | File | Purpose |
