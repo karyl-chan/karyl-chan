@@ -131,7 +131,7 @@ describe("InProcessSecretProvider", () => {
 describe("FileSecretProvider", () => {
   function makeFs(files: Record<string, string>): (p: string) => string {
     return (p: string) => {
-      const name = p.split("/").pop() as string;
+      const name = p.split(/[\\/]/).pop() as string;
       if (name in files) return files[name];
       const err = new Error("ENOENT") as NodeJS.ErrnoException;
       err.code = "ENOENT";
@@ -183,7 +183,7 @@ describe("FileSecretProvider", () => {
       now: () => clock,
       readFile: (path: string) => {
         reads++;
-        const name = path.split("/").pop() as string;
+        const name = path.split(/[\\/]/).pop() as string;
         if (name in values) return values[name];
         const err = new Error("ENOENT") as NodeJS.ErrnoException;
         err.code = "ENOENT";

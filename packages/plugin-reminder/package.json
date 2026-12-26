@@ -7,9 +7,9 @@
   "license": "MIT",
   "main": "dist/index.js",
   "scripts": {
-    "build": "rm -rf dist && tsc",
+    "build": "node -e \"for (const d of ['dist']) require('fs').rmSync(d,{recursive:true,force:true})\" && tsc",
     "start": "node dist/index.js",
-    "test": "rm -rf dist-test && tsc -p tsconfig.test.json && node --test \"dist-test/tests/**/*.test.js\""
+    "test": "node -e \"for (const d of ['dist-test']) require('fs').rmSync(d,{recursive:true,force:true})\" && tsc -p tsconfig.test.json && node --test \"dist-test/tests/**/*.test.js\""
   },
   "engines": {
     "node": ">=22"
