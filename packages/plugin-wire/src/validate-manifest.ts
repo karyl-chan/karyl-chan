@@ -415,5 +415,10 @@ export function validateManifestProtocol(input: unknown): ManifestValidation {
     }
   }
 
+  // ── cookie_session 驗證(#287)────────────────────────────────────────
+  if (m.cookie_session !== undefined && typeof m.cookie_session !== "boolean") {
+    return reject("manifest.cookie_session must be a boolean");
+  }
+
   return { ok: true, manifest: input as PluginManifest };
 }

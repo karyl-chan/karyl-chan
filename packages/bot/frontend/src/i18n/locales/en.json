@@ -1934,7 +1934,12 @@
         "globalEventsTitle": "Global Event Subscriptions",
         "globalEventsDesc": "Events the plugin receives from EVERY guild and from DMs, regardless of per-guild feature toggles. Feature-scoped subscriptions don't appear here — those only fire in guilds where the feature is enabled. With PLUGIN_AUTO_APPROVE=true (default) declared subscriptions are granted automatically; the checkboxes below take effect when auto-approve is off.",
         "globalEventsNone": "This plugin declares no global event subscriptions.",
-        "globalEventsPendingHint": "{n} subscription(s) pending — the plugin receives NO events for these until approved."
+        "globalEventsPendingHint": "{n} subscription(s) pending — the plugin receives NO events for these until approved.",
+        "cookieSessionTitle": "Cookie Session",
+        "cookieSessionDesc": "By default the /plugin/ proxy strips every cookie in both directions. When granted, the plugin's own cookies round-trip in the namespace kcp.<key>.* (Path /plugin/<key>/, HttpOnly, SameSite Lax/Strict, at most 30 days). The bot's cookies and other plugins' cookies are never forwarded.",
+        "cookieSessionNotDeclared": "This plugin's manifest does not request a cookie session.",
+        "cookieSessionToggle": "Allow cookie session",
+        "cookieSessionInactive": "Granted, but the current manifest no longer requests it — cookies are not forwarded until it does again."
     },
     "machineTokens": {
         "title": "Machine tokens",

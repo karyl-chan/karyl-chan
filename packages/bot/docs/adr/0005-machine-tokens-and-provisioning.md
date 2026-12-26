@@ -48,5 +48,5 @@ ADR 0002 把寫入分成「操作者發起」（Plugin Admin）與「plugin 發�
 - `/api/provision/v1/*`（`provisioning/provision-routes.ts`）掛在 behavior scope 外面，每個 route 在驗證 body 之前自己檢查 `machinePrincipal`、scope 與 `allowedKeys`，不足一律 403。
 - plugin 的寫入經過 `pluginAdmin`：`provisionSetupSecret` 直接收雜湊（bot 從不知道明文），新列帶 `defaultEnabled` 與 `machineManaged`；開關走 `setEnabled`，撤除走 `teardown`（在線的 plugin 照樣拒絕，回 409 `plugin_active`）。
 - Service 的寫入經過 `behavior/service-writes.ts`，它與服務頁的 owner route 共用，接受明確的 actor；稽核的 actor 是 `machine:<tokenId>`，另記 `provision.apply` / `provision.delete`，內容不含雜湊。
-- 只能動 `machineManaged = true` 的 plugin 與 Service（migration 018）；碰到不是的，在寫入任何東西之前回 409 `not_machine_managed`。owner 用 `PUT /api/plugins/:id/machine-managed`、`PUT /api/services/:id/machine-managed` 交出或收回。
+- 只能動 `machineManaged = true` 的 plugin 與 Service（migration 019）；碰到不是的，在寫入任何東西之前回 409 `not_machine_managed`。owner 用 `PUT /api/plugins/:id/machine-managed`、`PUT /api/services/:id/machine-managed` 交出或收回。
 - Service 的 audience 固定是 key，redirect URL 由 bot 組成 `<WEB_BASE_URL>/plugin/<key><redirectPath>`，正規化後必須還在 `/plugin/<key>/` 底下；`NODE_ENV` 不是 production 時允許 http，讓本機開發站走同一套登入。

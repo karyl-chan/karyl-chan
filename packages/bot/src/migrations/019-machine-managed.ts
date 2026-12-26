@@ -1,5 +1,5 @@
 /**
- * Machine-managed data (#289, ADR 0005): `plugins` and `services` gain
+ * Machine-managed data (#289, ADR 0005; migration 019): `plugins` and `services` gain
  *
  *   machineManaged  BOOLEAN NOT NULL DEFAULT false — true when the
  *                   provisioning API (/api/provision/v1) may change or

@@ -7,6 +7,7 @@ import {
   setPluginApprovedGlobalEventSubs,
   setPluginApprovedRpcScopes,
   setPluginConfigSchemaVersion,
+  setPluginCookieSessionGranted,
   setPluginEnabled as setEnabledModel,
   setPluginMachineManaged,
   setPluginSetupSecretHash,
@@ -73,6 +74,10 @@ import { logger } from "../../logger.js";
 import { createHash, randomBytes } from "crypto";
 import { configuredPluginEventTransport } from "../../adapters/registry.js";
 import { pluginEndpointRegistry } from "./plugin-endpoint-registry.js";
+import {
+  isCookieSessionActive,
+  manifestDeclaresCookieSession,
+} from "./plugin-cookie-session.js";
 
 /**
  * Plugin Admin — the entry point for everything an operator does *to* a
@@ -520,6 +525,52 @@ export class PluginAdmin {
       { pluginId, ...value, actor },
     );
     return { ok: true, value };
+  }
+
+  /**
+   * Grant or revoke a plugin's Cookie Session (#287). Only an admin
+   * writes this — registration never does. Granting needs the current
+   * manifest to declare `cookie_session: true` (else `conflict`);
+   * revoking is always allowed. Revoking only stops forwarding: no
+   * expiring set-cookie is sent, and cookies left in browsers stay under
+   * `/plugin/<key>/`, out of the bot's other paths.
+   */
+  async setCookieSessionGranted(
+    pluginId: number,
+    granted: boolean,
+    actor: string | undefined,
+  ): Promise<AdminOutcome<AdminCookieSessionState>> {
+    const plugin = await findPluginById(pluginId);
+    if (!plugin) return { ok: false, refusal: { kind: "not_found" } };
+    if (granted && !manifestDeclaresCookieSession(plugin.manifestJson)) {
+      return {
+        ok: false,
+        refusal: {
+          kind: "conflict",
+          message: "plugin manifest does not declare cookie_session",
+        },
+      };
+    }
+    const row = await setPluginCookieSessionGranted(pluginId, granted);
+    if (!row) return { ok: false, refusal: { kind: "not_found" } };
+    // The proxies read the row through the lookup cache.
+    invalidatePluginByKey(row.pluginKey);
+    emitPluginChange({ pluginId, row });
+    if (plugin.cookieSessionGranted !== granted) {
+      await recordAudit(
+        actor ?? "system",
+        granted ? "plugin.cookie_session.grant" : "plugin.cookie_session.revoke",
+        String(pluginId),
+        { pluginKey: row.pluginKey },
+      );
+    }
+    botEventLog.record(
+      "info",
+      "bot",
+      `Plugin cookie session ${granted ? "granted" : "revoked"} by admin: ${row.pluginKey}`,
+      { pluginId, pluginKey: row.pluginKey, granted, actor },
+    );
+    return { ok: true, value: cookieSessionState(row) };
   }
 
   /**
@@ -1433,6 +1484,8 @@ function assembleAdminListEntry(p: PluginRow) {
     pendingRpcScopes: manifestRpcMethods(p.manifestJson).filter(
       (m) => !p.approvedRpcScopes.includes(m),
     ),
+    // Cookie Session request / grant (#287).
+    cookieSession: cookieSessionState(p),
     // Global event subscription grant state (PM-8). Mirrors the RPC
     // scope model; with PLUGIN_AUTO_APPROVE=true nothing is ever
     // pending (the index treats declared as granted).
@@ -1470,6 +1523,24 @@ function assembleAdminListEntry(p: PluginRow) {
 }
 
 export type AdminPluginListEntry = ReturnType<typeof assembleAdminListEntry>;
+
+/** A plugin's Cookie Session state for the admin UI (#287). */
+export interface AdminCookieSessionState {
+  /** The current manifest declares `cookie_session: true`. */
+  declared: boolean;
+  /** An admin granted it (kept even while the manifest does not declare it). */
+  granted: boolean;
+  /** Both: the proxies forward the plugin's namespace. */
+  active: boolean;
+}
+
+function cookieSessionState(p: PluginRow): AdminCookieSessionState {
+  return {
+    declared: manifestDeclaresCookieSession(p.manifestJson),
+    granted: p.cookieSessionGranted,
+    active: isCookieSessionActive(p),
+  };
+}
 
 /** The by-id detail body (GET /api/plugins/:id). */
 async function assemblePluginDetail(p: PluginRow) {
@@ -1542,6 +1613,8 @@ async function assemblePluginDetailByKey(p: PluginRow) {
       pendingRpcScopes: manifestRpcMethods(p.manifestJson).filter(
         (m) => !p.approvedRpcScopes.includes(m),
       ),
+      // Cookie Session request / grant (#287), same shape as list.
+      cookieSession: cookieSessionState(p),
       // Global event subscription grant state (PM-8), same shape as list.
       approvedGlobalEventSubs: config.plugin.autoApproveScopes
         ? manifestGlobalEventSubs(p.manifestJson)

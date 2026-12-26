@@ -174,6 +174,7 @@ describe("GET /api/plugins — the list assembly, now one Plugin Admin operation
       "rpcMethods",
       "approvedRpcScopes",
       "pendingRpcScopes",
+      "cookieSession",
       "approvedGlobalEventSubs",
       "pendingGlobalEventSubs",
       "commandSync",
@@ -189,6 +190,12 @@ describe("GET /api/plugins — the list assembly, now one Plugin Admin operation
     expect(entry.rpcMethods).toEqual(["messages.send"]);
     expect(entry.approvedRpcScopes).toEqual(["messages.send"]);
     expect(entry.pendingRpcScopes).toEqual([]);
+    // Cookie Session (#287): not declared, not granted.
+    expect(entry.cookieSession).toEqual({
+      declared: false,
+      granted: false,
+      active: false,
+    });
     // The four runtime sources the route used to compose inline:
     // no sync/dispatch attempted since this process started → null …
     expect(entry.commandSync).toBeNull();

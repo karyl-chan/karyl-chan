@@ -9,7 +9,7 @@ import { sequelize } from "../../../db.js";
  *     自己的
  *   - redirectUrl：登入連結的目的地（https），token 以 `token` query 帶上
  *   - machineManaged：provisioning API（#289）可以改、刪這個服務；那個 API
- *     建立的服務為 true，owner 也可以把既有的服務交給機器或收回（migration 018）
+ *     建立的服務為 true，owner 也可以把既有的服務交給機器或收回（migration 019）
  *
  * 每個服務擁有一列 Service Behavior（behavior_definitions 的
  * actionSource='service'、serviceId 指向這裡），與服務同生同滅。新表由

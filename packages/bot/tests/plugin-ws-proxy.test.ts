@@ -444,15 +444,13 @@ describe("what the plugin receives and returns", () => {
     expect(seen.authorization).toBe("Bearer plugin-token");
   });
 
-  it("scopes a set-cookie on the 101 to the plugin prefix", async () => {
+  it("drops a set-cookie on the 101 from a plugin without a Cookie Session (#287)", async () => {
     await createPlugin("echo-plugin");
     await startBot();
     const r = await rawUpgrade(botPort, "/plugin/echo-plugin/ws");
     expect(r.status).toBe(101);
     if ("socket" in r) r.socket.destroy();
-    expect(r.status === 101 && r.headers["set-cookie"]).toEqual([
-      "ws=1; Path=/plugin/echo-plugin/",
-    ]);
+    expect(r.status === 101 && r.headers["set-cookie"]).toBeUndefined();
   });
 
   it("relays a non-101 reply (status, headers, body) and closes", async () => {
@@ -461,9 +459,7 @@ describe("what the plugin receives and returns", () => {
     const r = await rawUpgrade(botPort, "/plugin/echo-plugin/deny");
     expect(r.status).toBe(401);
     expect("body" in r && r.body).toBe("go away");
-    expect(r.status === 401 && r.headers["set-cookie"]).toEqual([
-      "s=1; Path=/plugin/echo-plugin/",
-    ]);
+    expect(r.status === 401 && r.headers["set-cookie"]).toBeUndefined();
   });
 });
 

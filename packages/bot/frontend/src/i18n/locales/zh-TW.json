@@ -1934,7 +1934,12 @@
         "globalEventsTitle": "全域事件訂閱",
         "globalEventsDesc": "plugin 會從「所有伺服器與 DM」收到這些事件，不受逐伺服器 feature 開關限制。feature 級訂閱不會出現在這裡——那些只在開了該 feature 的伺服器觸發。PLUGIN_AUTO_APPROVE=true（預設）時宣告即自動核准；下方核取方塊在關閉 auto-approve 時才實際生效。",
         "globalEventsNone": "此 plugin 未宣告任何全域事件訂閱。",
-        "globalEventsPendingHint": "{n} 個訂閱待核准——核准前 plugin 完全收不到這些事件。"
+        "globalEventsPendingHint": "{n} 個訂閱待核准——核准前 plugin 完全收不到這些事件。",
+        "cookieSessionTitle": "Cookie Session",
+        "cookieSessionDesc": "/plugin/ 代理預設會在兩個方向剝除所有 cookie。授權後,plugin 自己的 cookie 會在 kcp.<key>.* 命名空間內來回(Path /plugin/<key>/、HttpOnly、SameSite Lax/Strict、最長 30 天);bot 的 cookie 與其他 plugin 的 cookie 一律不轉發。",
+        "cookieSessionNotDeclared": "此 plugin 的 manifest 沒有要求 cookie session。",
+        "cookieSessionToggle": "允許 cookie session",
+        "cookieSessionInactive": "已授權，但目前的 manifest 已不再要求——在它重新宣告前不會轉發 cookie。"
     },
     "machineTokens": {
         "title": "機器 token",
