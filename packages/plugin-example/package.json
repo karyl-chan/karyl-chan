@@ -7,12 +7,12 @@
   "license": "MIT",
   "scripts": {
     "dev": "vite build && tsx watch src/index.ts",
-    "build": "rm -rf dist && vite build && tsc",
+    "build": "node -e \"for (const d of ['dist']) require('fs').rmSync(d,{recursive:true,force:true})\" && vite build && tsc",
     "build:ui": "vite build",
     "build:server": "tsc",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit && vue-tsc --noEmit -p web/tsconfig.json",
-    "test": "EXAMPLE_DB_PATH=:memory: node --import tsx --test \"tests/**/*.test.ts\""
+    "test": "node --env-file=tests/test.env --import tsx --test \"tests/**/*.test.ts\""
   },
   "engines": {
     "node": ">=22"
@@ -23,7 +23,7 @@
     "fastify": "^5.0.0"
   },
   "devDependencies": {
-    "@karyl-chan/ui": "workspace:*",
+    "@karyl-chan/ui": "0.5.0",
     "@iconify/vue": "^5.0.0",
     "@popperjs/core": "^2.11.8",
     "@types/better-sqlite3": "^7.6.13",
@@ -34,7 +34,7 @@
     "pinia": "^3.0.4",
     "tsx": "^4.0.0",
     "typescript": "^5.9.3",
-    "vite": "^6.0.7",
+    "vite": "^6.4.6",
     "vite-plugin-singlefile": "^2.0.3",
     "vue": "^3.5.13",
     "vue-router": "^4.5.0",

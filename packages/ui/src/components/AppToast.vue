@@ -1,25 +1,68 @@
 <script setup lang="ts">
-import { Icon } from '@iconify/vue';
-import { useToastStore, type ToastItem } from '../stores/toastStore';
+import { onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue';
+import { toast as toastBehavior } from '@master/ui/behaviors/toast.js';
+import AlertCircleIcon from '@master/icons-vue/native/16/soft/alert-circle';
+import AlertTriangleIcon from '@master/icons-vue/native/16/soft/alert-triangle';
+import CheckCircleIcon from '@master/icons-vue/native/16/soft/check-circle';
+import InfoCircleIcon from '@master/icons-vue/native/16/soft/info-circle';
+import XIcon from '@master/icons-vue/native/16/soft/x';
+import { useToastStore, type ToastItem, type ToastType } from '../stores/toastStore';
+import { hidePopover, showPopover } from '../lib/top-layer';
 
 /**
- * Toast host — mount once near the app root. Renders `useToastStore()`
- * items bottom-right.
+ * Toast host — mount once near the app root. Renders `useToastStore()` items as Master UI toasts in a
+ * `toast-region` at the bottom end of the screen.
  *
- * - `error` / `warn` toasts are `role="alert"` (assertive); `info` /
- *   `success` are `role="status"` + `aria-live="polite"`.
- * - Timed toasts dismiss on click (as before); sticky toasts
- *   (`duration: 0`) only via their close button, so a stray click
- *   doesn't throw away a message the user is meant to act on.
+ * - The region is a manual popover, raised again with each new toast, so toasts stay above an open modal.
+ * - Each toast is an open `<dialog class="toast">` with the status icon in its hue.
+ * - `error` / `warn` toasts are `role="alert"` (assertive); the region announces the rest politely.
+ * - Timed toasts leave on their own (the store's timer) or on a click; sticky ones (`duration: 0`) carry a
+ *   dismiss button and leave only by it.
  */
 withDefaults(defineProps<{
-    /** Accessible label of a sticky toast's close button. */
+    /** Accessible name of the region. */
+    label?: string;
+    /** Accessible label of the dismiss button. */
     closeLabel?: string;
 }>(), {
+    label: 'Notifications',
     closeLabel: 'Dismiss'
 });
 
 const toast = useToastStore();
+const region = ref<HTMLElement | null>(null);
+
+let detach: (() => void) | null = null;
+onMounted(() => {
+    if (!region.value) return;
+    showPopover(region.value);
+    // Master UI's toast behavior hands Escape on to the modal under a toast (a toast that opened over a modal
+    // would otherwise swallow it). Vue owns the list, so it removes nothing itself.
+    detach = toastBehavior(region.value, { remove: false });
+});
+onBeforeUnmount(() => detach?.());
+
+// The top layer stacks in the order things opened: a modal opened after the region would cover it. A new
+// toast shows the region again, which puts it back on top (in one task, so nothing flickers).
+watch(() => toast.items.length, (count, before) => {
+    const element = region.value;
+    if (!element || count <= before) return;
+    hidePopover(element);
+    showPopover(element);
+});
+
+const TONE: Record<ToastType, string> = {
+    info: 'toast-info',
+    success: 'toast-success',
+    warn: 'toast-warning',
+    error: 'toast-danger'
+};
+const ICON: Record<ToastType, Component> = {
+    info: InfoCircleIcon,
+    success: CheckCircleIcon,
+    warn: AlertTriangleIcon,
+    error: AlertCircleIcon
+};
 
 function isSticky(item: ToastItem) {
     return item.duration === 0;
@@ -34,118 +77,38 @@ function onItemClick(item: ToastItem) {
 
 <template>
     <Teleport to="body">
-        <TransitionGroup name="toast" tag="div" class="toast-container">
-            <div
+        <div
+            ref="region"
+            class="toast-region"
+            role="region"
+            :aria-label="label"
+            aria-live="polite"
+            popover="manual"
+        >
+            <dialog
                 v-for="item in toast.items"
                 :key="item.id"
-                class="toast-item"
-                :class="[`toast-item--${item.type}`, { 'toast-item--sticky': isSticky(item) }]"
-                :role="isAssertive(item) ? 'alert' : 'status'"
-                :aria-live="isAssertive(item) ? undefined : 'polite'"
+                open
+                :class="['toast', TONE[item.type]]"
+                :role="isAssertive(item) ? 'alert' : undefined"
+                :aria-label="item.message"
+                aria-atomic="true"
                 @click="onItemClick(item)"
             >
-                <span class="toast-message">{{ item.message }}</span>
+                <component :is="ICON[item.type]" class="icon toast-icon" aria-hidden="true" />
+                <div class="toast-body">
+                    <p class="toast-description">{{ item.message }}</p>
+                </div>
                 <button
                     v-if="isSticky(item)"
                     type="button"
-                    class="toast-close"
+                    class="btn btn-quiet btn-square btn-xs toast-close"
                     :aria-label="closeLabel"
                     @click.stop="toast.dismiss(item.id)"
                 >
-                    <Icon icon="material-symbols:close-rounded" width="16" height="16" />
+                    <XIcon class="icon" aria-hidden="true" />
                 </button>
-            </div>
-        </TransitionGroup>
+            </dialog>
+        </div>
     </Teleport>
 </template>
-
-<style scoped>
-.toast-container {
-    position: fixed;
-    bottom: 1rem;
-    right: 1rem;
-    z-index: 9999;
-    display: flex;
-    flex-direction: column-reverse;
-    gap: 0.5rem;
-    pointer-events: none;
-}
-.toast-item {
-    pointer-events: auto;
-    cursor: pointer;
-    max-width: 360px;
-    padding: 0.6rem 0.9rem;
-    border-radius: var(--radius-sm, 6px);
-    font-size: 0.82rem;
-    line-height: 1.4;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
-    display: flex;
-    align-items: flex-start;
-    gap: 0.5rem;
-}
-.toast-item--sticky {
-    cursor: default;
-    padding-right: 0.35rem;
-}
-.toast-message {
-    flex: 1;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-.toast-close {
-    flex-shrink: 0;
-    background: none;
-    border: none;
-    color: inherit;
-    opacity: 0.75;
-    cursor: pointer;
-    padding: 0.1rem;
-    margin: -0.1rem 0;
-    border-radius: var(--radius-sm, 4px);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-.toast-close:hover { opacity: 1; }
-.toast-item--error {
-    background: var(--danger, #ef4444);
-    color: #fff;
-}
-.toast-item--info {
-    background: var(--bg-surface, #1e1e2e);
-    color: var(--text, #cdd6f4);
-    border: 1px solid var(--border, #45475a);
-}
-.toast-item--success {
-    background: var(--success-bg, #d1fae5);
-    color: var(--success-text, #065f46);
-    border: 1px solid var(--border, #45475a);
-}
-.toast-item--warn {
-    background: var(--warn-bg, #fef3c7);
-    color: var(--warn-text, #92400e);
-    border: 1px solid var(--border, #45475a);
-}
-.toast-enter-active,
-.toast-leave-active {
-    transition: all 0.25s ease;
-}
-.toast-enter-from {
-    opacity: 0;
-    transform: translateY(0.5rem);
-}
-.toast-leave-to {
-    opacity: 0;
-    transform: translateX(1rem);
-}
-@media (prefers-reduced-motion: reduce) {
-    .toast-enter-active,
-    .toast-leave-active {
-        transition: opacity 0.15s ease;
-    }
-    .toast-enter-from,
-    .toast-leave-to {
-        transform: none;
-    }
-}
-</style>

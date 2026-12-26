@@ -9,13 +9,13 @@
  * Because the parent Stack owns the spacing, the components inside it
  * never need (or should have) outer margins of their own.
  *
- *   <Stack gap="4">           vertical, 1rem gaps (--space-4)
+ *   <Stack gap="md">          vertical, 1rem gaps (--spacing-md)
  *     <VoiceCard />
  *     <AppTabs ... />
  *     <section>…</section>
  *   </Stack>
  *
- * `gap` takes a spacing-scale step (0–8 → --space-*) or a raw CSS length.
+ * `gap` takes a Master CSS spacing step (`4xs`…`5xl` → --spacing-*) or a raw CSS length.
  */
 import { computed, type CSSProperties } from "vue";
 import {
@@ -24,12 +24,13 @@ import {
   JUSTIFY_CONTENT,
   type Align,
   type Justify,
+  type SpaceStep,
 } from "../lib/space";
 
 const props = withDefaults(
   defineProps<{
-    /** Gap between children: a scale step (0–8) or a raw CSS length. */
-    gap?: string | number;
+    /** Gap between children: a Master spacing step (`2xs` … `5xl`) or a raw CSS length. */
+    gap?: SpaceStep | (string & {});
     /** Main-axis direction. Default vertical. */
     direction?: "column" | "row";
     align?: Align;
@@ -40,7 +41,7 @@ const props = withDefaults(
     inline?: boolean;
   }>(),
   {
-    gap: 4,
+    gap: "md",
     direction: "column",
     align: "stretch",
     justify: "start",

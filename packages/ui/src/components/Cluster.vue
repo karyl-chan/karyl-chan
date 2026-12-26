@@ -10,10 +10,10 @@
  *   <Cluster>
  *     <h2>Title</h2>
  *     <Spacer />
- *     <AppButton>Action</AppButton>
+ *     <button class="btn">Action</button>
  *   </Cluster>
  *
- * `gap` takes a spacing-scale step (0–8 → --space-*) or a raw CSS length.
+ * `gap` takes a Master CSS spacing step (`4xs`…`5xl` → --spacing-*) or a raw CSS length.
  */
 import { computed, type CSSProperties } from "vue";
 import {
@@ -22,11 +22,12 @@ import {
   JUSTIFY_CONTENT,
   type Align,
   type Justify,
+  type SpaceStep,
 } from "../lib/space";
 
 const props = withDefaults(
   defineProps<{
-    gap?: string | number;
+    gap?: SpaceStep | (string & {});
     align?: Align;
     justify?: Justify;
     /** Wrap onto multiple lines when items don't fit. On by default —
@@ -34,7 +35,7 @@ const props = withDefaults(
     wrap?: boolean;
   }>(),
   {
-    gap: 3,
+    gap: "sm",
     align: "center",
     justify: "start",
     wrap: true,

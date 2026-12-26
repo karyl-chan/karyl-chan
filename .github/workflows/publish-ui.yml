@@ -7,11 +7,11 @@ name: Publish ui
 # The tag prefix keeps ui releases distinct from bot / plugin-sdk
 # releases.
 #
-# Unlike plugin-sdk, ui ships its source directly (exports point at
-# `./src/*.ts` and `./src/**/*.vue`) — consumers (bot frontend, plugin
-# webuis) all run their own Vite + Vue pipeline and prefer compiling
-# the .vue SFCs in their own build context. So there's no build step
-# here; we just `pnpm publish` the package as-is.
+# ui ships its Vue source directly (exports point at `./src/index.ts`) —
+# consumers (bot frontend, plugin webuis) compile the .vue SFCs in their
+# own Vite + Vue build. Its stylesheets are precompiled: `prepack` runs
+# `pnpm build`, which compiles Master UI + karyl's theme into
+# dist/ui.css and dist/base.css. The Master CSS compiler needs Node 24.
 #
 # Authenticates via npm Trusted Publishers (OIDC) — no NPM_TOKEN
 # secret needed. Configure the trusted publisher on npmjs.com:
@@ -43,7 +43,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
           registry-url: https://registry.npmjs.org
 
