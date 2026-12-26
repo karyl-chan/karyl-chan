@@ -82,6 +82,7 @@ const stubConfig: AppConfig = {
     sseReplayBufferSize: 512,
   },
   logging: { level: "info" },
+  provision: { apiEnabled: false, allowedCidrs: [] },
   voice: { ffmpegPath: null, serviceUrl: null, hmacSecret: null },
 };
 

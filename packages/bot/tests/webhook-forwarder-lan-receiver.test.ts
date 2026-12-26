@@ -22,6 +22,7 @@ import type { BehaviorWebhookActionRow } from "../src/modules/behavior/models/be
 import { encryptSecret } from "../src/utils/crypto.js";
 import { classifyAddress } from "../src/utils/ip-address.js";
 import { parseAllowlistEntries } from "../src/utils/webhook-allowlist.js";
+const WEBHOOK = { name: "WEBHOOK_PRIVATE_ALLOWLIST" };
 
 function firstPrivateIPv4(): string | null {
   for (const addrs of Object.values(networkInterfaces())) {
@@ -79,7 +80,7 @@ describe.skipIf(lanIp === null)("webhook forward to a LAN receiver (real policy)
   }
 
   it("delivers over plain http when the receiver's IP is allowlisted", async () => {
-    const forwarder = new WebhookForwarder(parseAllowlistEntries([lanIp!]));
+    const forwarder = new WebhookForwarder(parseAllowlistEntries([lanIp!], WEBHOOK));
     const result = await forwarder.forward(behavior(), { content: "ping" });
 
     expect(result).toMatchObject({ ok: true, reply: { content: "hello from the LAN" } });
@@ -89,7 +90,7 @@ describe.skipIf(lanIp === null)("webhook forward to a LAN receiver (real policy)
   });
 
   it("refuses the same URL without the allowlist, sending nothing", async () => {
-    const forwarder = new WebhookForwarder(parseAllowlistEntries([]));
+    const forwarder = new WebhookForwarder(parseAllowlistEntries([], WEBHOOK));
     const result = await forwarder.forward(behavior(), { content: "ping" });
 
     expect(result).toMatchObject({

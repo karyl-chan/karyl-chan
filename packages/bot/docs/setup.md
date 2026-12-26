@@ -44,6 +44,8 @@ The main variables:
 | `SQLITE_DB_PATH` | no | SQLite file path. Default `<bot>/data/database.sqlite`. |
 | `CERTS_DIR` and `TRUSTED_PROXY` | no | HTTPS certificate path and reverse-proxy trust settings. |
 | `WEBHOOK_PRIVATE_ALLOWLIST` | no | Comma-separated hostnames / IPs / CIDRs that behavior webhooks may call on the private network (e.g. `nas.latte.lan,192.168.2.0/24`). See [Webhook targets](features/behaviors.md#webhook-targets). |
+| `PROVISION_API_ENABLED` | no | `true` turns on the machine setup channel: the owner can issue machine tokens on the admin **Machine tokens** page, and agents / CI use them on `/api/provision/*`. Default `false` (those paths answer 404 and the page is hidden). Env-only. See [ADR 0005](adr/0005-machine-tokens-and-provisioning.md). |
+| `PROVISION_API_ALLOWED_CIDRS` | no | Comma-separated IPs / CIDRs a machine token may call `/api/provision/*` from (matched against the client address; hostnames are refused). Unset → any address. Env-only. |
 
 `.env.example` also exposes many optional tuning knobs (JWT TTLs, plugin
 timeouts, RCON, rate limits). They all have sensible defaults; the

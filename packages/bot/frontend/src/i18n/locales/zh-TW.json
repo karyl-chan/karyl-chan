@@ -12,7 +12,8 @@
             "profile": "個人資料",
             "signOut": "登出",
             "accountMenu": "帳號選單",
-            "systemSettings": "系統設定"
+            "systemSettings": "系統設定",
+            "machineTokens": "機器 token"
         },
         "mobile": {
             "openMenu": "開啟選單",
@@ -971,7 +972,8 @@
                 "admin": "Admin",
                 "rcon": "RCON",
                 "botEvents": "Bot 事件",
-                "dm": "DM 系統"
+                "dm": "DM 系統",
+                "provision": "設定通道"
             },
             "jwtKey": {
                 "title": "JWT 簽章金鑰",
@@ -1854,6 +1856,10 @@
             "enabled": "DM 功能是否啟用",
             "rateLimit": "DM 速率限制（每分鐘）",
             "maxHistory": "DM 歷史訊息快取筆數"
+        },
+        "provision": {
+            "apiEnabled": "啟用設定通道（/api/provision）與機器 token",
+            "allowedCidrs": "機器 token 可以呼叫設定通道的 IP / CIDR（空白：不限）"
         }
     },
     "allServers": {
@@ -1919,5 +1925,57 @@
         "globalEventsDesc": "plugin 會從「所有伺服器與 DM」收到這些事件，不受逐伺服器 feature 開關限制。feature 級訂閱不會出現在這裡——那些只在開了該 feature 的伺服器觸發。PLUGIN_AUTO_APPROVE=true（預設）時宣告即自動核准；下方核取方塊在關閉 auto-approve 時才實際生效。",
         "globalEventsNone": "此 plugin 未宣告任何全域事件訂閱。",
         "globalEventsPendingHint": "{n} 個訂閱待核准——核准前 plugin 完全收不到這些事件。"
+    },
+    "machineTokens": {
+        "title": "機器 token",
+        "subtitle": "給 agent 與 CI 使用設定通道（/api/provision）的身分。機器 token 進不了管理 API。",
+        "empty": "還沒有機器 token。",
+        "revoke": "撤銷",
+        "revokeTitle": "撤銷機器 token",
+        "revokeMessage": "撤銷「{name}」（{prefix}…）？之後用它的請求都會得到 401。",
+        "revoked": "已撤銷「{name}」。",
+        "never": "從未",
+        "status": {
+            "active": "有效",
+            "expired": "已過期",
+            "revoked": "已撤銷"
+        },
+        "scope": {
+            "read": "讀取設定狀態",
+            "write": "建立與修改",
+            "delete": "移除"
+        },
+        "field": {
+            "name": "名稱",
+            "namePlaceholder": "agent-local",
+            "scopes": "權限範圍",
+            "allowedKeys": "可管理的 key",
+            "allowedKeysPlaceholder": "karyl-radio, karyl-reminder",
+            "allowedKeysHint": "以逗號分隔的精確 key，或用 * 代表全部。",
+            "expiresInDays": "有效天數",
+            "expiresAt": "到期",
+            "lastUsed": "最後使用",
+            "revokedAt": "撤銷時間"
+        },
+        "create": {
+            "button": "新增 token",
+            "title": "新增機器 token",
+            "body": "token 只會顯示一次。只給它需要的最少權限與精確的 key。",
+            "submit": "建立",
+            "resultTitle": "已建立機器 token",
+            "tokenLabel": "Token",
+            "copy": "複製",
+            "copied": "已複製",
+            "onceWarning": "token 只會顯示這一次，請現在存進 agent 或 CI 的 secret 儲存處。",
+            "acknowledge": "我已存好 token",
+            "done": "完成",
+            "wildcardWarning": "* 加上 provision.write 可以建立任何 plugin；PLUGIN_AUTO_APPROVE 開啟時，它宣告的 RPC scope 會全部自動核准。正式環境請列出精確的 key。"
+        },
+        "error": {
+            "name": "1–64 個英數字、'.'、'_' 或 '-'",
+            "scopes": "至少選一個權限範圍",
+            "allowedKeys": "小寫 key（英數字與 -）或 *",
+            "expiresInDays": "1–{max} 的整數天數"
+        }
     }
 }
