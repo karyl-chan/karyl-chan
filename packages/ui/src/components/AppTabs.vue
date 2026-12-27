@@ -12,7 +12,8 @@ export type { TabDef };
  * - Primary tabs: `tabs` (default), or `segmented` with `variant="pill"`.
  * - Sub-tabs: a small `tabs` row under the primary one (`subLayout="top"`), or a vertical column beside the
  *   panel (`subLayout="sidebar"`).
- * - Phone-sized viewport: each level collapses to an AppSelectField.
+ * - Phone-sized viewport: the tabs stay tabs. A row that does not fit scrolls sideways, fades at the edge where
+ *   more tabs wait and keeps the selected one in view; the `sidebar` column becomes a small row.
  *
  * Keyboard (WAI-ARIA tabs): each tablist is one Tab stop; ArrowLeft / ArrowRight (ArrowUp / ArrowDown in the
  * vertical column), Home and End move between tabs, skipping disabled ones, and select as they go. The panel
@@ -25,9 +26,9 @@ withDefaults(defineProps<{
     tabs: TabDef[];
     subModelValue?: string;
     subTabs?: TabDef[];
-    /** Where sub-tabs sit on desktop. */
+    /** Where sub-tabs sit on desktop; on a phone they are always a row on top. */
     subLayout?: 'top' | 'sidebar';
-    /** Primary-tab appearance on desktop: `underline` (Master UI `tabs`) or `pill` (`segmented`). */
+    /** Primary-tab appearance: `underline` (Master UI `tabs`) or `pill` (`segmented`). */
     variant?: 'underline' | 'pill';
     /** Accessible name of the primary tablist. */
     label?: string;

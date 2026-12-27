@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, useId, type Component } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch, type Component } from 'vue';
 import { useBreakpoint } from '../composables/use-breakpoint';
-import AppSelectField, { type SelectOption } from './AppSelectField.vue';
 import type { TabDef } from './tab-types';
 import { onTablistKeydown, rovingTabKey } from './tab-keyboard';
 
@@ -13,7 +12,9 @@ import { onTablistKeydown, rovingTabKey } from './tab-keyboard';
  *   `variant="pill"`.
  * - Sub-tabs: `tabs tabs-sm` under the primary row, or a vertical `tabs` column beside the panel with
  *   `subLayout="sidebar"`.
- * - Phone-sized viewport: each level becomes an AppSelectField.
+ * - Phone-sized viewport: the same rows. One longer than the screen scrolls sideways and fades at the edge where
+ *   more tabs wait (Master UI's `tabs`), and the selected tab is kept in view. There is no room for a column
+ *   beside the panel, so the `sidebar` sub-tabs become the small row.
  *
  * Tabs are buttons, or links when the owner passes `linkComponent` + `linkTo` (AppTabsRouted passes
  * RouterLink, so this file never imports vue-router). Keyboard: one Tab stop per tablist, arrows / Home / End
@@ -43,7 +44,7 @@ const props = withDefaults(defineProps<{
 });
 
 const emit = defineEmits<{
-    /** A tab was chosen by click or select. */
+    /** A tab was chosen by click. */
     (e: 'pick', level: 'primary' | 'sub', key: string): void;
     /** A tab was reached with the keyboard. */
     (e: 'key', level: 'primary' | 'sub', key: string): void;
@@ -52,8 +53,7 @@ const emit = defineEmits<{
 const { isMobile } = useBreakpoint();
 const hasSub = computed(() => props.subTabs.length > 0);
 
-const toOptions = (tabs: TabDef[]): SelectOption<string>[] =>
-    tabs.map((t) => ({ value: t.key, label: t.label, disabled: t.disabled }));
+const sidebar = computed(() => hasSub.value && props.subLayout === 'sidebar' && !isMobile.value);
 
 const uid = useId();
 const panelId = `${uid}-panel`;
@@ -107,34 +107,46 @@ function itemAttrs(level: 'primary' | 'sub', item: Rendered) {
         'data-tab-key': item.tab.key
     };
 }
+
+/*
+ * Keep the selected tab of a row that scrolls in view: when the selection changes, and when the row gets another
+ * width (its first one included, which a row in a closed dialog only has once that opens).
+ */
+const primaryRow = ref<HTMLElement | null>(null);
+const subRow = ref<HTMLElement | null>(null);
+
+/** Scroll the row, and only the row: scrollIntoView would also move the page. */
+function reveal(row: HTMLElement | null) {
+    const tab = row?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (!row || !tab) return;
+    // Master UI keeps what is scrolled to clear of the faded edges with scroll-padding.
+    const clear = parseFloat(getComputedStyle(row).scrollPaddingInlineStart) || 0;
+    const outer = row.getBoundingClientRect();
+    const inner = tab.getBoundingClientRect();
+    const before = inner.left - (outer.left + clear);
+    const after = inner.right - (outer.right - clear);
+    if (before < 0) row.scrollLeft += before;
+    else if (after > 0) row.scrollLeft += Math.min(after, before);
+}
+
+watch(() => props.modelValue, () => reveal(primaryRow.value), { flush: 'post' });
+watch(() => props.subModelValue, () => reveal(subRow.value), { flush: 'post' });
+
+let widths: ResizeObserver | null = null;
+onMounted(() => {
+    widths = new ResizeObserver((entries) => entries.forEach((entry) => reveal(entry.target as HTMLElement)));
+    watch([primaryRow, subRow], (rows, before) => {
+        before?.forEach((row) => row && widths?.unobserve(row));
+        rows.forEach((row) => row && widths?.observe(row));
+    }, { immediate: true, flush: 'post' });
+});
+onBeforeUnmount(() => widths?.disconnect());
 </script>
 
 <template>
-    <!-- Phone: each level is a select field. -->
-    <div v-if="isMobile" class="karyl-tabs karyl-tabs-mobile">
-        <AppSelectField
-            :model-value="modelValue"
-            :options="toOptions(tabs)"
-            :aria-label="label"
-            @update:model-value="(key: string) => emit('pick', 'primary', key)"
-        />
-        <AppSelectField
-            v-if="hasSub && subModelValue !== undefined"
-            :model-value="subModelValue"
-            :options="toOptions(subTabs)"
-            :aria-label="subLabel"
-            @update:model-value="(key: string) => emit('pick', 'sub', key)"
-        />
-        <div class="karyl-tabs-panel">
-            <slot />
-        </div>
-    </div>
-
-    <div
-        v-else
-        :class="['karyl-tabs', hasSub && subLayout === 'sidebar' ? 'karyl-tabs-sidebar' : 'karyl-tabs-top']"
-    >
+    <div class="karyl-tabs">
         <div
+            ref="primaryRow"
             :class="['karyl-tabs-primary', primaryClass]"
             role="tablist"
             :aria-label="label"
@@ -165,14 +177,15 @@ function itemAttrs(level: 'primary' | 'sub', item: Rendered) {
             </template>
         </div>
 
-        <div :class="hasSub && subLayout === 'sidebar' ? 'karyl-tabs-split' : 'karyl-tabs-stack'">
+        <div :class="sidebar ? 'karyl-tabs-split' : 'karyl-tabs-stack'">
             <div
                 v-if="hasSub"
-                :class="['tabs', { 'tabs-sm': subLayout !== 'sidebar' }]"
+                ref="subRow"
+                :class="['tabs', { 'tabs-sm': !sidebar }]"
                 role="tablist"
                 :aria-label="subLabel"
-                :aria-orientation="subLayout === 'sidebar' ? 'vertical' : undefined"
-                @keydown="onKeydown('sub', subLayout === 'sidebar')($event)"
+                :aria-orientation="sidebar ? 'vertical' : undefined"
+                @keydown="onKeydown('sub', sidebar)($event)"
             >
                 <template v-for="item in subItems" :key="item.tab.key">
                     <component
@@ -214,10 +227,6 @@ function itemAttrs(level: 'primary' | 'sub', item: Rendered) {
     flex-direction: column;
     gap: var(--spacing-md);
     min-width: 0;
-}
-
-.karyl-tabs-mobile {
-    gap: var(--spacing-sm);
 }
 
 .karyl-tabs-split {
