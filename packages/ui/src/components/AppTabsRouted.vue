@@ -39,7 +39,7 @@ const props = withDefaults(defineProps<{
      *  routed AppTabs share a page. Empty (default) = plain `tab` /
      *  `sub`; non-empty = `${name}-tab` / `${name}-sub`. */
     name?: string;
-    /** Primary-tab appearance on desktop: `underline` (Master UI `tabs`) or `pill` (`segmented`). Matches AppTabs. */
+    /** Primary-tab appearance: `underline` (Master UI `tabs`) or `pill` (`segmented`). Matches AppTabs. */
     variant?: 'underline' | 'pill';
     /** Accessible names of the two tablists. */
     label?: string;

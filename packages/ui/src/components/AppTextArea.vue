@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, useAttrs, useId } from 'vue';
+import FieldRow from './FieldRow.vue';
 
 /**
  * AppTextArea — the multi-line twin of AppTextField, on Master UI's `field` + `input`.
  *
  * The textarea grows with its content from `rows` lines up to `maxRows`, then scrolls (`input-auto`; where
- * `field-sizing` is unsupported it keeps `rows` lines and its resize handle). Label, hint, error and the
- * attribute split work as in AppTextField.
+ * `field-sizing` is unsupported it keeps `rows` lines and its resize handle). Label, hint, error, `#append`
+ * and the attribute split work as in AppTextField; appended buttons stay level with the last line as it grows.
  */
 defineOptions({ inheritAttrs: false });
 
@@ -48,6 +49,11 @@ const emit = defineEmits<{
     (e: 'focus', ev: FocusEvent): void;
 }>();
 
+defineSlots<{
+    /** Buttons beside the textarea. */
+    append?: () => unknown;
+}>();
+
 const attrs = useAttrs();
 const fieldAttrs = computed(() => ({ class: attrs.class, style: attrs.style }));
 const inputAttrs = computed(() => {
@@ -66,27 +72,32 @@ const rowStyle = computed(() => ({ '--input-rows': String(props.rows), '--input-
 <template>
     <div class="field" v-bind="fieldAttrs">
         <label v-if="showLabel" :for="id">{{ label }}</label>
-        <textarea
-            :id="id"
-            class="input input-auto"
-            :style="rowStyle"
-            :value="modelValue"
-            :placeholder="placeholder"
-            :disabled="disabled"
-            :readonly="readonly"
-            :rows="rows"
-            :maxlength="maxlength"
-            :name="name || undefined"
-            :autofocus="autofocus"
-            :required="required"
-            :aria-label="label && hideLabel ? label : undefined"
-            :aria-describedby="describedBy"
-            :aria-invalid="error ? 'true' : undefined"
-            v-bind="inputAttrs"
-            @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
-            @blur="emit('blur', $event)"
-            @focus="emit('focus', $event)"
-        ></textarea>
+        <FieldRow align="end">
+            <textarea
+                :id="id"
+                class="input input-auto"
+                :style="rowStyle"
+                :value="modelValue"
+                :placeholder="placeholder"
+                :disabled="disabled"
+                :readonly="readonly"
+                :rows="rows"
+                :maxlength="maxlength"
+                :name="name || undefined"
+                :autofocus="autofocus"
+                :required="required"
+                :aria-label="label && hideLabel ? label : undefined"
+                :aria-describedby="describedBy"
+                :aria-invalid="error ? 'true' : undefined"
+                v-bind="inputAttrs"
+                @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
+                @blur="emit('blur', $event)"
+                @focus="emit('focus', $event)"
+            ></textarea>
+            <template v-if="$slots.append" #append>
+                <slot name="append" />
+            </template>
+        </FieldRow>
         <p v-if="hint" :id="hintId" class="field-hint">{{ hint }}</p>
         <p v-if="error" :id="errorId" class="field-error" role="alert">{{ error }}</p>
     </div>

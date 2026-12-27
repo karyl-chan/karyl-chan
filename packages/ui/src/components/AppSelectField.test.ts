@@ -158,4 +158,73 @@ describe('AppSelectField', () => {
         expect(w.emitted('update:modelValue')?.[0]).toEqual([3]);
         expect(dialog.open).toBe(false);
     });
+
+    describe('option notes', () => {
+        const NOTED: SelectOption<string>[] = [
+            { value: 'ready', label: 'Mark ready', note: '(suggested)' },
+            { value: 'split', label: 'Split' },
+            { value: 'drop', label: 'Suggest dropping' }
+        ];
+
+        it('follow the label in the native list and the closed control', async () => {
+            const w = render({ options: NOTED, modelValue: 'ready', label: 'Outcome' });
+            const [ready, split] = w.findAll('option');
+            expect(ready!.element.textContent).toBe('Mark ready (suggested)');
+            expect(ready!.find('.karyl-option-note').text()).toBe('(suggested)');
+            expect(split!.element.textContent).toBe('Split');
+            expect(w.find('select > button').text()).toBe('Mark ready (suggested)');
+
+            await w.setProps({ modelValue: 'split' });
+            expect(w.find('select > button').text()).toBe('Split');
+            await w.setProps({ options: OPTIONS, modelValue: 1 });
+            expect(w.find('select > button').exists()).toBe(false);
+        });
+
+        it('are neither matched nor written by the desktop filter', async () => {
+            const w = render({ options: NOTED, modelValue: null, filter: true, label: 'Outcome' });
+            const field = w.find<HTMLInputElement>('[role="combobox"]');
+            await nextTick();
+            const shown = () => w.findAll<HTMLElement>('[role="option"]').filter((o) => !o.element.hidden).map((o) => o.element.textContent);
+
+            await field.setValue('suggest');
+            expect(shown()).toEqual(['Suggest dropping']);
+            // The first option left is the active one already in the same event.
+            expect(w.find('[aria-selected="true"]').text()).toBe('Suggest dropping');
+
+            await field.setValue('');
+            expect(shown()).toHaveLength(3);
+            await field.setValue('mark');
+            await w.findAll('[role="option"]')[0]!.trigger('click');
+            expect(w.emitted('update:modelValue')?.[0]).toEqual(['ready']);
+            expect(field.element.value).toBe('Mark ready');
+        });
+
+        it('are shown but not matched in the phone sheet', async () => {
+            phone();
+            const w = render({ options: NOTED, modelValue: 'ready', filter: true, label: 'Outcome' });
+            const trigger = w.find('button.karyl-select-trigger');
+            expect(trigger.text()).toBe('Mark ready (suggested)');
+            await trigger.trigger('click');
+            await flushPromises();
+            const dialog = document.querySelector<HTMLDialogElement>('dialog.karyl-select-sheet')!;
+            const options = Array.from(dialog.querySelectorAll<HTMLElement>('[role="option"]'));
+            expect(options[0]!.querySelector('.listbox-end')?.textContent).toBe('(suggested)');
+
+            const search = dialog.querySelector<HTMLInputElement>('.input-group-field')!;
+            search.value = 'suggest';
+            search.dispatchEvent(new Event('input'));
+            await flushPromises();
+            expect(options.filter((o) => !o.hidden).map((o) => o.textContent)).toEqual(['Suggest dropping']);
+        });
+    });
+
+    it('filters options that arrive while a query stands', async () => {
+        const w = render({ options: OPTIONS.slice(0, 1), modelValue: null, filter: true, ariaLabel: 'Channel' });
+        const field = w.find<HTMLInputElement>('[role="combobox"]');
+        await nextTick();
+        await field.setValue('lou');
+        await w.setProps({ options: OPTIONS });
+        await flushPromises();
+        expect(w.findAll<HTMLElement>('[role="option"]').filter((o) => !o.element.hidden).map((o) => o.text())).toEqual(['Lounge']);
+    });
 });
