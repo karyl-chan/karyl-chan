@@ -115,13 +115,22 @@ async function remove() {
 | `AppModal` | 受控彈窗（`visible` + `@close`）；手機自動改成可下滑關閉的底部 sheet |
 | `useConfirm` / `AppConfirmDialog` | `await confirm({...})` 回傳 `true` / `false`；不需要在根部放任何元件 |
 | `AppPopover` / `AppMenu` | 錨定在觸發元素上的浮層與選單；手機改底部 sheet |
-| `AppSelectField` | 下拉欄位（原生 select；`filter` 時可搜尋），支援 `label`、`hint`、`error`、`hideLabel` |
+| `AppSelectField` | 下拉欄位（原生 select；`filter` 時可搜尋），支援 `label`、`hint`、`error`、`hideLabel`；選項的 `note` 是接在標籤後面的次要標註，不列入搜尋 |
 | `AppTextField` / `AppTextArea` | 文字欄位，label、hint、error 都有無障礙關聯 |
-| `AppTabs` / `AppTabsRouted` | 兩層分頁；`AppTabsRouted` 會同步到網址 |
+| `AppTabs` / `AppTabsRouted` | 兩層分頁；手機放不下時橫向捲動，選中的分頁會保持在畫面內；`AppTabsRouted` 會同步到網址 |
 | `AppToast` + `useToastStore` | 通知；app 根部放一個 `<AppToast />` |
 | `AppItemCard` | 可展開的設定卡片 |
 | `UserAvatar` / `UserCard` / `UserItem` / `UnreadPill` | Discord 使用者顯示 |
 | `useColorScheme` | 深淺色切換（`light` / `dark` / `system`），寫在 `<html data-theme>` |
+
+欄位旁邊要放按鈕時用 `#append`（`AppTextField`、`AppTextArea`、`AppSelectField` 都有），不要自己用 `Cluster` 排：按鈕會和
+輸入框在同一列，hint 與 error 在整列下方。
+
+```vue
+<AppTextField v-model="url" label="PR 網址" hint="或這個 repo 的 #12">
+    <template #append><button type="submit" class="btn">連結</button></template>
+</AppTextField>
+```
 
 各元件的 props 寫在原始碼開頭的註解裡（`src/components/*.vue`）。
 

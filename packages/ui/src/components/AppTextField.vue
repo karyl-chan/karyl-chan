@@ -1,5 +1,6 @@
 <script setup lang="ts" generic="V extends string | number | null | undefined">
 import { computed, useAttrs, useId } from 'vue';
+import FieldRow from './FieldRow.vue';
 
 /**
  * AppTextField — a single-line text field on Master UI's `field` + `input`.
@@ -11,6 +12,9 @@ import { computed, useAttrs, useId } from 'vue';
  *
  * What this adds over the bare markup: the ID wiring, and `v-model` modifiers (`.number`, `.trim`) applied
  * the way Vue applies them to a native input. Domain transforms (masks, parsing) stay with the caller.
+ *
+ * `#append` holds buttons that act on the field: they stand on the input's line, with the hint and the error
+ * under both.
  *
  * `class` and `style` go on the field; every other attribute goes on the `<input>`.
  */
@@ -63,6 +67,11 @@ const emit = defineEmits<{
     (e: 'focus', ev: FocusEvent): void;
 }>();
 
+defineSlots<{
+    /** Buttons beside the input. */
+    append?: () => unknown;
+}>();
+
 const attrs = useAttrs();
 const fieldAttrs = computed(() => ({ class: attrs.class, style: attrs.style }));
 const inputAttrs = computed(() => {
@@ -92,32 +101,37 @@ function onInput(e: Event): void {
 <template>
     <div class="field" v-bind="fieldAttrs">
         <label v-if="showLabel" :for="id">{{ label }}</label>
-        <input
-            :id="id"
-            :class="['input', { 'input-sm': size === 'sm', 'input-lg': size === 'lg' }]"
-            :type="type"
-            :value="modelValue"
-            :placeholder="placeholder"
-            :disabled="disabled"
-            :readonly="readonly"
-            :maxlength="maxlength"
-            :name="name || undefined"
-            :autocomplete="autocomplete"
-            :autofocus="autofocus"
-            :required="required"
-            :inputmode="inputmode"
-            :pattern="pattern || undefined"
-            :min="min"
-            :max="max"
-            :step="step"
-            :aria-label="label && hideLabel ? label : undefined"
-            :aria-describedby="describedBy"
-            :aria-invalid="error ? 'true' : undefined"
-            v-bind="inputAttrs"
-            @input="onInput"
-            @blur="emit('blur', $event)"
-            @focus="emit('focus', $event)"
-        />
+        <FieldRow>
+            <input
+                :id="id"
+                :class="['input', { 'input-sm': size === 'sm', 'input-lg': size === 'lg' }]"
+                :type="type"
+                :value="modelValue"
+                :placeholder="placeholder"
+                :disabled="disabled"
+                :readonly="readonly"
+                :maxlength="maxlength"
+                :name="name || undefined"
+                :autocomplete="autocomplete"
+                :autofocus="autofocus"
+                :required="required"
+                :inputmode="inputmode"
+                :pattern="pattern || undefined"
+                :min="min"
+                :max="max"
+                :step="step"
+                :aria-label="label && hideLabel ? label : undefined"
+                :aria-describedby="describedBy"
+                :aria-invalid="error ? 'true' : undefined"
+                v-bind="inputAttrs"
+                @input="onInput"
+                @blur="emit('blur', $event)"
+                @focus="emit('focus', $event)"
+            />
+            <template v-if="$slots.append" #append>
+                <slot name="append" />
+            </template>
+        </FieldRow>
         <p v-if="hint" :id="hintId" class="field-hint">{{ hint }}</p>
         <p v-if="error" :id="errorId" class="field-error" role="alert">{{ error }}</p>
     </div>

@@ -6,6 +6,8 @@ import { combobox } from '@master/ui/behaviors/combobox.js';
 import { listbox } from '@master/ui/behaviors/listbox.js';
 import { useBreakpoint } from '../composables/use-breakpoint';
 import AppModal from './AppModal.vue';
+import FieldRow from './FieldRow.vue';
+import OptionText from './OptionText.vue';
 
 /**
  * AppSelectField — pick one value from a list, on Master UI's native controls.
@@ -22,16 +24,22 @@ import AppModal from './AppModal.vue';
  *   Picking an option closes the sheet.
  *
  * What this adds over the bare controls: values of any type (strings, numbers, null) — the controls carry
- * an option's index and this component maps it back — and grouping from a `group` field on each option.
+ * an option's index and this component maps it back — and grouping from a `group` field on each option. An
+ * option's `note` is a quieter, smaller aside after its label ("(suggested)"), in every list and in the closed
+ * control. Filtering matches the label alone. Browsers without customizable selects draw a native list's
+ * options as plain text, where the note follows the label in the same ink.
  *
  * With `label` the control is wrapped in a Master UI `field` that names it (`hideLabel` keeps the name without
  * showing it); otherwise name it with `ariaLabel` (or a `<label for>` of your own via the forwarded `id`).
  * `hint` and `error` stand under the control, outside the label, tied to it with `aria-describedby`; an error
- * also makes it `aria-invalid`, and Master UI swaps the hint for it.
+ * also makes it `aria-invalid`, and Master UI swaps the hint for it. `#append` holds buttons that stand on the
+ * control's line, as in AppTextField.
  */
 export interface SelectOption<V> {
     value: V;
     label: string;
+    /** A short aside after the label, quieter and smaller. Not matched by the filter. */
+    note?: string;
     group?: string | null;
     disabled?: boolean;
 }
@@ -85,6 +93,11 @@ const emit = defineEmits<{
     (e: 'update:modelValue', value: V): void;
 }>();
 
+defineSlots<{
+    /** Buttons beside the control. */
+    append?: () => unknown;
+}>();
+
 const generated = useId();
 const controlId = computed(() => props.id ?? generated);
 const listId = `${generated}-list`;
@@ -104,6 +117,10 @@ const described = computed(() => ({
 }));
 
 const selectedIndex = computed(() => props.options.findIndex((option) => option.value === props.modelValue));
+const selected = computed(() => props.options[selectedIndex.value]);
+const hasNotes = computed(() => props.options.some((option) => option.note));
+/** Whether an option holds a query, in its label: a note is an aside, not a name to look for. */
+const holds = (option: SelectOption<V>, text: string) => option.label.toLowerCase().includes(text.trim().toLowerCase());
 
 interface Group {
     label: string | null;
@@ -139,21 +156,53 @@ function onSelectChange(event: Event) {
 const comboRoot = ref<HTMLElement | null>(null);
 let handle: ReturnType<typeof combobox> | null = null;
 
-watchEffect((onCleanup) => {
-    const root = comboRoot.value;
+/*
+ * The behavior's own filter reads an option's whole text, its note too, so it is off and this one stands in for
+ * it: `hidden` on the options whose label does not hold the query. It is written on the elements, not bound,
+ * since the behavior looks for the first option left in the same `input` event.
+ */
+let comboQuery = '';
+function filterCombo(text: string) {
+    comboQuery = text;
+    comboRoot.value?.querySelectorAll<HTMLElement>('[role="option"]').forEach((element) => {
+        const option = props.options[Number(element.dataset.value)];
+        if (option) element.hidden = !holds(option, text);
+    });
+}
+
+/** The option chosen now, in the field's text and the list. */
+function writeCombo() {
+    const field = comboField();
+    if (!handle || !field) return;
+    const before = field.value;
+    handle.value = selectedIndex.value >= 0 ? String(selectedIndex.value) : null;
+    if (field.value !== before) filterCombo(field.value);
+}
+const comboField = () => comboRoot.value?.querySelector<HTMLInputElement>('[role="combobox"]') ?? null;
+
+watch(comboRoot, (root, _before, onCleanup) => {
     if (!root) return;
-    const attached = combobox(root);
+    const attached = combobox(root, { filter: false });
     handle = attached;
-    attached.value = selectedIndex.value >= 0 ? String(selectedIndex.value) : null;
+    writeCombo();
     onCleanup(() => {
         attached();
         if (handle === attached) handle = null;
     });
 }, { flush: 'post' });
 
-watch(selectedIndex, (index) => {
-    if (handle) handle.value = index >= 0 ? String(index) : null;
-}, { flush: 'post' });
+watch(selectedIndex, writeCombo, { flush: 'post' });
+// Options that arrive or change while a query stands are filtered by it too.
+watch(() => props.options, () => filterCombo(comboQuery), { flush: 'post' });
+
+/** Typing filters, ahead of the behavior's listener on the field (this one is on the root, in the capture phase). */
+function onComboInput() {
+    const field = comboField();
+    const checked = comboRoot.value?.querySelector<HTMLElement>('[role="option"][aria-checked="true"]');
+    // The behavior also sends `input` when an option is chosen, and the field then says that option.
+    if (!field || (checked && props.options[Number(checked.dataset.value)]?.label === field.value)) return;
+    filterCombo(field.value);
+}
 
 function onComboChange() {
     const value = handle?.value;
@@ -165,7 +214,6 @@ const { isMobile } = useBreakpoint();
 const sheet = computed(() => isMobile.value);
 const sheetOpen = ref(false);
 const sheetList = ref<HTMLElement | null>(null);
-const selectedLabel = computed(() => props.options[selectedIndex.value]?.label ?? '');
 const sheetTitle = computed(() => props.drawerTitle || props.label || props.ariaLabel || props.placeholder || '');
 
 // Without a filter the listbox behavior gives the list its keys; a chosen option is picked and closes the sheet.
@@ -191,7 +239,7 @@ watchEffect((onCleanup) => {
  */
 const query = ref('');
 const activeIndex = ref(-1);
-const matches = (option: SelectOption<V>) => option.label.toLowerCase().includes(query.value.trim().toLowerCase());
+const matches = (option: SelectOption<V>) => holds(option, query.value);
 const reachable = computed(() => props.options
     .map((option, index) => ({ option, index }))
     .filter(({ option }) => !option.disabled && matches(option))
@@ -249,109 +297,120 @@ function onSheetPick(index: number) {
     <div :class="asField ? 'field' : 'karyl-select-bare'">
         <label v-if="showLabel" :for="controlId">{{ label }}</label>
 
-        <button
-            v-if="sheet"
-            :id="controlId"
-            type="button"
-            :class="['select', 'karyl-select-trigger', { 'karyl-select-empty': selectedIndex < 0 }]"
-            aria-haspopup="dialog"
-            :aria-expanded="sheetOpen ? 'true' : 'false'"
-            :disabled="disabled"
-            v-bind="{ ...described, ...$attrs }"
-            @click="sheetOpen = true"
-        >
-            <span class="karyl-select-value">{{ selectedIndex >= 0 ? selectedLabel : placeholder }}</span>
-            <ChevronDownIcon class="icon" aria-hidden="true" />
-        </button>
+        <FieldRow>
+            <button
+                v-if="sheet"
+                :id="controlId"
+                type="button"
+                :class="['select', 'karyl-select-trigger', { 'karyl-select-empty': selectedIndex < 0 }]"
+                aria-haspopup="dialog"
+                :aria-expanded="sheetOpen ? 'true' : 'false'"
+                :disabled="disabled"
+                v-bind="{ ...described, ...$attrs }"
+                @click="sheetOpen = true"
+            >
+                <span class="karyl-select-value"><OptionText :label="selected ? selected.label : placeholder" :note="selected?.note" /></span>
+                <ChevronDownIcon class="icon" aria-hidden="true" />
+            </button>
 
-        <select
-            v-else-if="!filter"
-            :id="controlId"
-            class="select"
-            :value="selectedIndex >= 0 ? String(selectedIndex) : ''"
-            :disabled="disabled"
-            v-bind="{ ...described, ...$attrs }"
-            @change="onSelectChange"
-        >
-            <option v-if="selectedIndex < 0" class="select-option" value="" disabled>{{ placeholder }}</option>
-            <template v-for="(group, gi) in groups" :key="gi">
-                <optgroup v-if="group.label !== null" :label="group.label">
-                    <option
-                        v-for="item in group.items"
-                        :key="item.index"
-                        class="select-option"
-                        :value="String(item.index)"
-                        :disabled="item.option.disabled"
-                    >{{ item.option.label }}</option>
-                </optgroup>
-                <template v-else>
-                    <option
-                        v-for="item in group.items"
-                        :key="item.index"
-                        class="select-option"
-                        :value="String(item.index)"
-                        :disabled="item.option.disabled"
-                    >{{ item.option.label }}</option>
-                </template>
-            </template>
-        </select>
-
-        <div v-else ref="comboRoot" class="combobox" v-bind="$attrs">
-            <div class="input-group">
-                <input
-                    :id="controlId"
-                    class="input-group-field"
-                    role="combobox"
-                    aria-expanded="false"
-                    :aria-controls="listId"
-                    aria-autocomplete="list"
-                    autocomplete="off"
-                    v-bind="described"
-                    :placeholder="placeholder"
-                    :disabled="disabled"
-                    @change="onComboChange"
-                >
-                <button type="button" class="combobox-toggle" tabindex="-1" :aria-label="toggleLabel" :disabled="disabled">
-                    <ChevronDownIcon class="icon" aria-hidden="true" />
+            <select
+                v-else-if="!filter"
+                :id="controlId"
+                class="select"
+                :value="selectedIndex >= 0 ? String(selectedIndex) : ''"
+                :disabled="disabled"
+                v-bind="{ ...described, ...$attrs }"
+                @change="onSelectChange"
+            >
+                <!--
+                    With notes, what the closed control says where the browser draws a customizable select: by itself it
+                    would say the option's text in one ink, note and all. Other browsers do not draw this button.
+                -->
+                <button v-if="hasNotes" type="button">
+                    <span class="karyl-select-value"><OptionText :label="selected ? selected.label : placeholder" :note="selected?.note" /></span>
                 </button>
-            </div>
-            <div :id="listId" popover="manual" class="listbox" role="listbox" :aria-label="label || ariaLabel">
+                <option v-if="selectedIndex < 0" class="select-option" value="" disabled>{{ placeholder }}</option>
                 <template v-for="(group, gi) in groups" :key="gi">
-                    <div
-                        v-if="group.label !== null"
-                        class="listbox-group"
-                        role="group"
-                        :aria-labelledby="`${listId}-group-${gi}`"
-                    >
-                        <div :id="`${listId}-group-${gi}`" class="listbox-label">{{ group.label }}</div>
-                        <div
+                    <optgroup v-if="group.label !== null" :label="group.label">
+                        <option
                             v-for="item in group.items"
-                            :id="`${listId}-${item.index}`"
                             :key="item.index"
-                            class="listbox-option"
-                            role="option"
-                            :data-value="String(item.index)"
-                            :aria-checked="item.index === selectedIndex ? 'true' : 'false'"
-                            :aria-disabled="item.option.disabled || undefined"
-                        >{{ item.option.label }}</div>
-                    </div>
+                            class="select-option"
+                            :value="String(item.index)"
+                            :disabled="item.option.disabled"
+                        ><OptionText :label="item.option.label" :note="item.option.note" /></option>
+                    </optgroup>
                     <template v-else>
-                        <div
+                        <option
                             v-for="item in group.items"
-                            :id="`${listId}-${item.index}`"
                             :key="item.index"
-                            class="listbox-option"
-                            role="option"
-                            :data-value="String(item.index)"
-                            :aria-checked="item.index === selectedIndex ? 'true' : 'false'"
-                            :aria-disabled="item.option.disabled || undefined"
-                        >{{ item.option.label }}</div>
+                            class="select-option"
+                            :value="String(item.index)"
+                            :disabled="item.option.disabled"
+                        ><OptionText :label="item.option.label" :note="item.option.note" /></option>
                     </template>
                 </template>
-                <div class="listbox-empty">{{ noMatchesLabel }}</div>
-            </div>
-        </div>
+            </select>
 
+            <div v-else ref="comboRoot" class="combobox" v-bind="$attrs" @input.capture="onComboInput">
+                <div class="input-group">
+                    <input
+                        :id="controlId"
+                        class="input-group-field"
+                        role="combobox"
+                        aria-expanded="false"
+                        :aria-controls="listId"
+                        aria-autocomplete="list"
+                        autocomplete="off"
+                        v-bind="described"
+                        :placeholder="placeholder"
+                        :disabled="disabled"
+                        @change="onComboChange"
+                    >
+                    <button type="button" class="combobox-toggle" tabindex="-1" :aria-label="toggleLabel" :disabled="disabled">
+                        <ChevronDownIcon class="icon" aria-hidden="true" />
+                    </button>
+                </div>
+                <div :id="listId" popover="manual" class="listbox" role="listbox" :aria-label="label || ariaLabel">
+                    <template v-for="(group, gi) in groups" :key="gi">
+                        <div
+                            v-if="group.label !== null"
+                            class="listbox-group"
+                            role="group"
+                            :aria-labelledby="`${listId}-group-${gi}`"
+                        >
+                            <div :id="`${listId}-group-${gi}`" class="listbox-label">{{ group.label }}</div>
+                            <div
+                                v-for="item in group.items"
+                                :id="`${listId}-${item.index}`"
+                                :key="item.index"
+                                class="listbox-option"
+                                role="option"
+                                :data-value="String(item.index)"
+                                :aria-checked="item.index === selectedIndex ? 'true' : 'false'"
+                                :aria-disabled="item.option.disabled || undefined"
+                            ><OptionText :label="item.option.label" :note="item.option.note" listbox /></div>
+                        </div>
+                        <template v-else>
+                            <div
+                                v-for="item in group.items"
+                                :id="`${listId}-${item.index}`"
+                                :key="item.index"
+                                class="listbox-option"
+                                role="option"
+                                :data-value="String(item.index)"
+                                :aria-checked="item.index === selectedIndex ? 'true' : 'false'"
+                                :aria-disabled="item.option.disabled || undefined"
+                            ><OptionText :label="item.option.label" :note="item.option.note" listbox /></div>
+                        </template>
+                    </template>
+                    <div class="listbox-empty">{{ noMatchesLabel }}</div>
+                </div>
+            </div>
+            <template v-if="$slots.append" #append>
+                <slot name="append" />
+            </template>
+        </FieldRow>
         <p v-if="hint" :id="hintId" class="field-hint">{{ hint }}</p>
         <p v-if="error" :id="errorId" class="field-error" role="alert">{{ error }}</p>
 
@@ -409,7 +468,7 @@ function onSheetPick(index: number) {
                             :aria-checked="item.index === selectedIndex ? 'true' : 'false'"
                             :aria-disabled="item.option.disabled || undefined"
                             @click="onSheetPick(item.index)"
-                        >{{ item.option.label }}</div>
+                        ><OptionText :label="item.option.label" :note="item.option.note" listbox /></div>
                     </div>
                     <template v-else>
                         <div
@@ -424,7 +483,7 @@ function onSheetPick(index: number) {
                             :aria-checked="item.index === selectedIndex ? 'true' : 'false'"
                             :aria-disabled="item.option.disabled || undefined"
                             @click="onSheetPick(item.index)"
-                        >{{ item.option.label }}</div>
+                        ><OptionText :label="item.option.label" :note="item.option.note" listbox /></div>
                     </template>
                 </template>
                 <div class="listbox-empty">{{ noMatchesLabel }}</div>

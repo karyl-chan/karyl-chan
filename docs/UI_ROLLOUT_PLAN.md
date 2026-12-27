@@ -85,9 +85,9 @@ Master UI 的原始樣式表要靠 Master CSS 編譯器處理（`@theme`、`@mix
 | `AppConfirmDialog`、`useConfirm` | `dialog dialog-sm` | Promise 式確認、`loading` / `error` / `progress`、載入中不可關閉 |
 | `AppPopover` | `<div popover class="popover">` + anchor positioning | `v-model:open`、外部 `referenceEl`（元素或虛擬點）、`placement`、`sameWidth`、`closeOnContentClick`；手機改 `dialog-sheet` |
 | `AppMenu` | `<div popover class="menu">` + `menu` 行為 | trigger slot、鍵盤操作（行為提供）、點選後關閉；手機改 `dialog-sheet`，項目沿用 menu 的字級與內距並對齊標題 |
-| `AppSelectField` | 原生 `<select class="select">`；`filter` 時用 `combobox` + `listbox` 行為；手機上一律改成 `select` 樣式的按鈕（自帶下箭頭）開 `dialog-sheet`：sheet 內的 `listbox` 放在 dialog-body 裡，選項文字與標題對齊；`filter` 時上方是一般的 `input-group` 搜尋欄，由元件設定選項的 `hidden` 與 `aria-selected`（方向鍵、Enter 在欄位裡操作），否則用 `listbox` 行為 | 泛型值（數字、null）、分組、`filter`、手機 drawer（`drawerTitle`、`filterPlaceholder`）；`label` / `hideLabel` / `hint` / `error` 照 `AppTextField` |
-| `AppTextField` / `AppTextArea` | `field` + `input` | `v-model` 修飾子、label / hint / error 的 ID 連結（hint、error 不再包在 `<label>` 內） |
-| `AppTabs` / `AppTabsRouted` | `tabs`（primary）、`segmented`（pill）、直向 `tabs`（sidebar 子分頁）；手機改 `AppSelectField`，跟著開底部 sheet | 兩層分頁、鍵盤操作、`AppTabsRouted` 的 URL 同步 |
+| `AppSelectField` | 原生 `<select class="select">`；`filter` 時用 `combobox` + `listbox` 行為；手機上一律改成 `select` 樣式的按鈕（自帶下箭頭）開 `dialog-sheet`：sheet 內的 `listbox` 放在 dialog-body 裡，選項文字與標題對齊；`filter` 時上方是一般的 `input-group` 搜尋欄，由元件設定選項的 `hidden` 與 `aria-selected`（方向鍵、Enter 在欄位裡操作），否則用 `listbox` 行為 | 泛型值（數字、null）、分組、`filter`、手機 drawer（`drawerTitle`、`filterPlaceholder`）；選項的 `note`（次要標註，不列入搜尋）；`label` / `hideLabel` / `hint` / `error` / `#append` 照 `AppTextField` |
+| `AppTextField` / `AppTextArea` | `field` + `input` | `v-model` 修飾子、label / hint / error 的 ID 連結（hint、error 不再包在 `<label>` 內）、`#append` 放同一列的按鈕 |
+| `AppTabs` / `AppTabsRouted` | `tabs`（primary）、`segmented`（pill）、直向 `tabs`（sidebar 子分頁）；手機仍是分頁列，放不下時照 `tabs` 橫向捲動、邊緣淡出，sidebar 子分頁改成小的一列 | 兩層分頁、鍵盤操作、選中的分頁捲進畫面、`AppTabsRouted` 的 URL 同步 |
 | `AppToast` + `useToastStore` | `toast-region` + `toast` + `toast` 行為 | store API、常駐通知只能按鈕關閉；新通知把 region 重新推到 top layer 頂端，蓋在 modal 之上，Esc 由行為轉交給下面的 modal |
 | `AppItemCard` | `card card-flat` 裡放一列 `accordion`（`<details>` + `accordion-trigger` + `accordion-chevron` + `accordion-content`），依 Master UI「accordion 沒有底，放進 card」的指引；`leading` / `trailing` 疊在同一列、但在 summary 之外，按它們不會展開 | 起始邊內側的色條（照 `schedule` 事件的畫法，`accent` 是墨色淡調）、受控展開、`leading` / `title` / `trailing` / `footer`（`card-footer`）slot、內容展開時才掛載 |
 | `UserAvatar` / `UserCard` / `UserItem` | `avatar` / `card` / `list-row` | Discord 動態頭像與橫幅的切換 |
@@ -137,6 +137,7 @@ Master UI 需要 `light-dark()`、`oklch()`、`@layer`、CSS 巢狀、`:has()`�
 - `icon` props（AppButton、AppBadge、AppMenuItem）隨元件移除；圖示改用 `@master/icons-vue`，加上 `class="icon"`。
 - AppButton 的 `loading` 改成 `<button class="btn" aria-busy="true">` 並在按鈕裡放 `<span class="spinner spinner-inline" aria-hidden="true"></span>`：Master UI 的 `aria-busy` 只讓按鈕停止回應，不會自己畫 spinner。忙碌中的按鈕維持原本的外觀，仍可聚焦，游標是 `progress`。
 - `AppTextField` 的 `muted`、`fullWidth` props 移除；`class` / `style` 落在外層 `field`，其餘屬性落在 `input`。
+- `AppTabs` / `AppTabsRouted` 在手機上不再收成下拉，仍是 `role="tab"`：在手機寬度找 `<select>` 或下拉按鈕的測試要改找分頁。
 - `AppTabs` 新增 `variant`（`underline` 預設、`pill`）與 `label` / `subLabel`（tablist 的無障礙名稱）。
 - `UserCard` / `UserItem` 的 BOT 標籤可用 `botLabel` 換字；`UserItem` 的 `active` 以 `aria-current` 表示，
   `click` 事件帶出原始的 `MouseEvent`（判斷修飾鍵、中鍵）。
