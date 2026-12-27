@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
- * UserItem — one user as a Master UI `list-row`: the avatar as `list-media`, the name as `list-title` (with a
- * `badge` for bots), the subtitle as `list-description`, the `#trailing` slot as `list-end`.
+ * UserItem — one user as a Master UI `list-row`: the avatar as `list-media`, the name as `list-title`, the
+ * subtitle as `list-description`; the bot `badge` and the `#trailing` slot stand in `list-end`.
  *
- * The row brings its own `list` around it, so rows can be stacked anywhere. `interactive` makes it a button in
+ * The row brings its own `list` around it, so it can stand anywhere. Stacked interactive rows go in a
+ * `list list-interactive` of the caller's, whose gap parts them. `interactive` makes it a button in
  * a `list-interactive` list (a rounded target that answers the pointer); `active` marks the current one
  * (`aria-current`), drawn as a raised sheet.
  *
@@ -19,7 +20,7 @@ const props = withDefaults(defineProps<{
     name: string;
     /** A second line (username, status, the last message). */
     subtitle?: string | null;
-    /** Shows a `BOT` badge beside the name. */
+    /** Shows a `BOT` badge at the end of the row, before `#trailing`. */
     isBot?: boolean;
     /** Text of the bot badge. */
     botLabel?: string;
@@ -64,7 +65,7 @@ function onClick(event: MouseEvent) {
 </script>
 
 <template>
-    <div :class="['list', 'karyl-user-item', { 'list-interactive': interactive || active }]">
+    <div :class="['list', { 'list-interactive': interactive || active }]">
         <component
             :is="tag"
             class="list-row"
@@ -86,48 +87,15 @@ function onClick(event: MouseEvent) {
                 :animated="avatarAnimate === 'hover' ? hover : undefined"
             />
             <span class="list-body">
-                <span class="list-title karyl-user-item-title">
-                    <span class="karyl-user-item-name">{{ name }}</span>
-                    <span v-if="isBot" class="badge badge-sm badge-ink">{{ botLabel }}</span>
-                </span>
+                <span class="list-title">{{ name }}</span>
                 <span v-if="$slots.sub || subtitle" class="list-description">
                     <slot name="sub">{{ subtitle }}</slot>
                 </span>
             </span>
-            <span v-if="$slots.trailing" class="list-end karyl-user-item-end">
+            <span v-if="isBot || $slots.trailing" class="list-end">
+                <span v-if="isBot" class="badge badge-sm">{{ botLabel }}</span>
                 <slot name="trailing" />
             </span>
         </component>
     </div>
 </template>
-
-<style scoped>
-.karyl-user-item .list-row {
-    width: 100%;
-}
-.karyl-user-item:not(.list-interactive) .list-row {
-    cursor: default;
-}
-
-/* The name ends in an ellipsis; the badge beside it stays whole. */
-.karyl-user-item-title {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-2xs);
-}
-.karyl-user-item-name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.karyl-user-item-title .badge {
-    flex: none;
-}
-
-.karyl-user-item-end {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-xs);
-}
-</style>

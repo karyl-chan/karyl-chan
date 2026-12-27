@@ -12,7 +12,7 @@ export type { TabDef };
  * - Primary tabs: `tabs` (default), or `segmented` with `variant="pill"`.
  * - Sub-tabs: a small `tabs` row under the primary one (`subLayout="top"`), or a vertical column beside the
  *   panel (`subLayout="sidebar"`).
- * - Phone-sized viewport: each level collapses to a native select.
+ * - Phone-sized viewport: each level collapses to an AppSelectField.
  *
  * Keyboard (WAI-ARIA tabs): each tablist is one Tab stop; ArrowLeft / ArrowRight (ArrowUp / ArrowDown in the
  * vertical column), Home and End move between tabs, skipping disabled ones, and select as they go. The panel

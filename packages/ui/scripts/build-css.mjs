@@ -1,13 +1,14 @@
 /**
  * Build the stylesheets @karyl-chan/ui publishes, so a consumer needs no Master CSS:
  *
- *   dist/ui.css    Master UI's theme, every Master UI component and layout stylesheet, and karyl's theme
- *                  (src/theme/karyl.css), compiled to plain CSS, with every theme token registered
+ *   dist/ui.css    Master UI's own theme and every Master UI component and layout stylesheet, compiled to plain
+ *                  CSS, with every theme token registered
  *   dist/base.css  the base layer of the Master CSS preset (box-sizing, form control fonts, …)
  *
- * This is how Master UI builds its own standalone.css (packages/ui/scripts/build.ts upstream), with karyl's theme
- * after the library's. The build fails when a class a Master UI contract names is missing from ui.css, so a
- * consumer can write any contract's markup against it. Needs Node 24 (@master/css-compiler).
+ * This is how Master UI builds its own standalone.css (packages/ui/scripts/build.ts upstream). The package adds no
+ * theme of its own: colours, corners, type, shadows and motion are Master UI's. The build fails when a class a
+ * Master UI contract names is missing from ui.css, so a consumer can write any contract's markup against it. Needs
+ * Node 24 (@master/css-compiler).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -48,8 +49,7 @@ function themeTokens(source) {
 }
 
 const theme = masterUi('theme.css')
-const karyl = local('src/theme/karyl.css')
-const source = [theme, ...ordered.map((path) => masterUi(`${path}.css`)), karyl].join('\n\n')
+const source = [theme, ...ordered.map((path) => masterUi(`${path}.css`))].join('\n\n')
 const compiled = compileManifestSync(source, { baseManifest: preset })
 const problems = compiled.diagnostics.filter((d) => d.severity === 'error' || d.severity === 'warning')
 if (problems.length) throw new Error(`ui.css does not compile:\n${JSON.stringify(problems, null, 2)}`)
@@ -60,7 +60,6 @@ if (problems.length) throw new Error(`ui.css does not compile:\n${JSON.stringify
  */
 const tokens = [
   ...themeTokens(theme),
-  ...themeTokens(karyl),
   ...['4xs', '3xs', '2xs', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl'].map((step) => `--spacing-${step}`),
   '--font-family-sans', '--font-family-mono', '--font-family-serif',
 ].filter((token, at, all) => all.indexOf(token) === at)
@@ -76,10 +75,13 @@ try {
 /** Which scheme light-dark() resolves for: the reader's, unless the page pins one with data-theme. */
 const scheme = '@layer base{:root{color-scheme:light dark}[data-theme="light"],:host([data-theme="light"]){color-scheme:light}[data-theme="dark"],:host([data-theme="dark"]){color-scheme:dark}}'
 
+/** The page wears Master UI's canvas and body type, which the library leaves to the page. */
+const page = '@layer base{body{background:var(--color-surface-base);color:var(--color-text-body);font-size:var(--font-size-body);line-height:1.5}}'
+
 const pkg = JSON.parse(local('package.json'))
 const masterPkg = JSON.parse(readFileSync(require.resolve('@master/ui/package.json'), 'utf8'))
 const banner = (what) => `/*! ${pkg.name} ${pkg.version} | ${what} | built on @master/ui ${masterPkg.version} (MIT) */\n`
-const css = `${banner(`every Master UI component and layout (${ordered.length}) in karyl's theme`)}@layer theme, base, defaults, components, utilities;\n${scheme}\n${themeCss}\n${compiled.css}\n${helpers}\n`
+const css = `${banner(`every Master UI component and layout (${ordered.length})`)}@layer theme, base, defaults, components, utilities;\n${scheme}\n${page}\n${themeCss}\n${compiled.css}\n${helpers}\n`
 
 /** Every class a contract names must have a rule, or a consumer's markup for it would fall flat. */
 const { contracts } = JSON.parse(readFileSync(require.resolve('@master/ui/contracts.json'), 'utf8'))

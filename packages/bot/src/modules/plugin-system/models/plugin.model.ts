@@ -61,6 +61,24 @@ export const Plugin = sequelize.define(
     // One value per plugin, not denormalized across config rows. NULL =
     // never saved / pre-versioning → no staleness signal.
     configSchemaVersion: { type: DataTypes.INTEGER, allowNull: true },
+    // #289 (ADR 0005, migration 019): the provisioning API may change or
+    // remove this row only while it is true. Set on rows that API
+    // creates; the owner hands an existing row over or takes it back.
+    machineManaged: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+    },
+    // #287: an admin granted this plugin a Cookie Session. Effective only
+    // while the manifest also declares `cookie_session: true`
+    // (plugin-cookie-session.ts). Never written by registration, so a
+    // re-register keeps it; a manifest that stops declaring it keeps the
+    // grant too (forwarding resumes when it declares again).
+    cookieSessionGranted: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+    },
   },
   {
     tableName: "plugins",
@@ -95,6 +113,11 @@ export interface PluginRow {
   /** Manifest config_schema_version the admin config was last saved under
    *  (PD-4.3). NULL = never saved / pre-versioning. */
   configSchemaVersion: number | null;
+  /** The provisioning API may change or remove this plugin (#289). */
+  machineManaged: boolean;
+  /** An admin granted a Cookie Session (#287). Effective only while the
+   *  manifest declares `cookie_session: true`. */
+  cookieSessionGranted: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -136,6 +159,8 @@ function rowOf(model: InstanceType<typeof Plugin>): PluginRow {
     ),
     configSchemaVersion:
       (model.getDataValue("configSchemaVersion") as number | null) ?? null,
+    machineManaged: !!model.getDataValue("machineManaged"),
+    cookieSessionGranted: !!model.getDataValue("cookieSessionGranted"),
     createdAt: model.getDataValue("createdAt") as Date,
     updatedAt: model.getDataValue("updatedAt") as Date,
   };
@@ -347,6 +372,35 @@ export const setPluginConfigSchemaVersion = async (
   const row = await Plugin.findByPk(id);
   if (!row) return null;
   await row.update({ configSchemaVersion: version });
+  return rowOf(row);
+};
+
+/**
+ * Mark a plugin machine-managed or not (#289): whether the provisioning
+ * API may change or remove it. Returns the updated row, or null if the
+ * plugin does not exist.
+ */
+export const setPluginMachineManaged = async (
+  id: number,
+  machineManaged: boolean,
+): Promise<PluginRow | null> => {
+  const row = await Plugin.findByPk(id);
+  if (!row) return null;
+  await row.update({ machineManaged });
+  return rowOf(row);
+};
+
+/**
+ * Persist the admin's Cookie Session grant (#287). Returns the updated
+ * row, or null if the plugin does not exist.
+ */
+export const setPluginCookieSessionGranted = async (
+  id: number,
+  granted: boolean,
+): Promise<PluginRow | null> => {
+  const row = await Plugin.findByPk(id);
+  if (!row) return null;
+  await row.update({ cookieSessionGranted: granted });
   return rowOf(row);
 };
 

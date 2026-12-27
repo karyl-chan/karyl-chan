@@ -96,6 +96,14 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, requiresOwner: true },
   },
   {
+    path: "/admin/machine-tokens",
+    name: "machine-tokens",
+    component: () => import("./views/admin/machine-tokens/MachineTokensPage.vue"),
+    // owner only (ADR 0005): a machine token can create plugins and
+    // services through /api/provision
+    meta: { requiresAuth: true, requiresOwner: true },
+  },
+  {
     path: "/admin/plugins",
     name: "plugins",
     component: () => import("./views/admin/plugins/PluginsPage.vue"),

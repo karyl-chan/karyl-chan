@@ -101,7 +101,7 @@ describe('AppSelectField', () => {
         const w = render({ ariaLabel: 'Channel', modelValue: 3 });
         expect(w.find('select').exists()).toBe(false);
         const trigger = w.find('button.karyl-select-trigger');
-        expect(trigger.find('.karyl-select-chevron').exists()).toBe(true);
+        expect(trigger.find('svg.icon').exists()).toBe(true);
         expect(trigger.text()).toBe('Lounge');
 
         await trigger.trigger('click');

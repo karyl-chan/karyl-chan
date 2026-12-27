@@ -12,7 +12,8 @@
             "profile": "Profile",
             "signOut": "Sign out",
             "accountMenu": "Account menu",
-            "systemSettings": "System settings"
+            "systemSettings": "System settings",
+            "machineTokens": "Machine tokens"
         },
         "mobile": {
             "openMenu": "Open menu",
@@ -971,7 +972,8 @@
                 "admin": "Admin",
                 "rcon": "RCON",
                 "botEvents": "Bot events",
-                "dm": "DM system"
+                "dm": "DM system",
+                "provision": "Provisioning"
             },
             "jwtKey": {
                 "title": "JWT signing key",
@@ -1134,6 +1136,11 @@
                 },
                 "overviewMeta": {
                     "pluginKey": "Plugin Key",
+                    "machineManaged": "Machine-managed",
+                    "machineManagedOn": "Managed by the provisioning API",
+                    "machineManagedOff": "Managed here only",
+                    "machineManagedGrant": "Hand to machines",
+                    "machineManagedRevoke": "Take back",
                     "author": "Author",
                     "homepage": "Homepage"
                 },
@@ -1779,6 +1786,11 @@
         "created": "Added {name}",
         "trigger": "Trigger",
         "editTrigger": "Edit on the behaviors page",
+        "machineManaged": "Machine-managed",
+        "machineManagedOn": "Managed by the provisioning API",
+        "machineManagedOff": "Managed here only",
+        "machineManagedGrant": "Hand to machines",
+        "machineManagedRevoke": "Take back",
         "audienceChange": "Tokens will carry the new audience: the service must expect it. A trigger still on the default moves to the new name.",
         "field": {
             "name": "Name",
@@ -1854,6 +1866,10 @@
             "enabled": "DM feature enabled",
             "rateLimit": "DM rate limit (per minute)",
             "maxHistory": "DM history cache size"
+        },
+        "provision": {
+            "apiEnabled": "Provisioning API (/api/provision) and machine tokens enabled",
+            "allowedCidrs": "IPs / CIDRs machine tokens may call the provisioning API from (empty: any)"
         }
     },
     "allServers": {
@@ -1918,6 +1934,63 @@
         "globalEventsTitle": "Global Event Subscriptions",
         "globalEventsDesc": "Events the plugin receives from EVERY guild and from DMs, regardless of per-guild feature toggles. Feature-scoped subscriptions don't appear here — those only fire in guilds where the feature is enabled. With PLUGIN_AUTO_APPROVE=true (default) declared subscriptions are granted automatically; the checkboxes below take effect when auto-approve is off.",
         "globalEventsNone": "This plugin declares no global event subscriptions.",
-        "globalEventsPendingHint": "{n} subscription(s) pending — the plugin receives NO events for these until approved."
+        "globalEventsPendingHint": "{n} subscription(s) pending — the plugin receives NO events for these until approved.",
+        "cookieSessionTitle": "Cookie Session",
+        "cookieSessionDesc": "By default the /plugin/ proxy strips every cookie in both directions. When granted, the plugin's own cookies round-trip in the namespace kcp.<key>.* (Path /plugin/<key>/, HttpOnly, SameSite Lax/Strict, at most 30 days). The bot's cookies and other plugins' cookies are never forwarded.",
+        "cookieSessionNotDeclared": "This plugin's manifest does not request a cookie session.",
+        "cookieSessionToggle": "Allow cookie session",
+        "cookieSessionInactive": "Granted, but the current manifest no longer requests it — cookies are not forwarded until it does again."
+    },
+    "machineTokens": {
+        "title": "Machine tokens",
+        "subtitle": "Identities for agents and CI on the provisioning API (/api/provision). A machine token never reaches the admin API.",
+        "empty": "No machine tokens yet.",
+        "revoke": "Revoke",
+        "revokeTitle": "Revoke machine token",
+        "revokeMessage": "Revoke “{name}” ({prefix}…)? Anything using it gets 401 from now on.",
+        "revoked": "Revoked “{name}”.",
+        "never": "never",
+        "status": {
+            "active": "active",
+            "expired": "expired",
+            "revoked": "revoked"
+        },
+        "scope": {
+            "read": "read setup state",
+            "write": "create and change",
+            "delete": "remove"
+        },
+        "field": {
+            "name": "Name",
+            "namePlaceholder": "agent-local",
+            "scopes": "Scopes",
+            "allowedKeys": "Keys",
+            "allowedKeysPlaceholder": "karyl-radio, karyl-reminder",
+            "allowedKeysHint": "Exact keys separated by commas, or * for every key.",
+            "expiresInDays": "Expires in (days)",
+            "expiresAt": "Expires",
+            "lastUsed": "Last used",
+            "revokedAt": "Revoked"
+        },
+        "create": {
+            "button": "New token",
+            "title": "New machine token",
+            "body": "The token is shown once. Give it the fewest scopes and the exact keys it needs.",
+            "submit": "Create",
+            "resultTitle": "Machine token created",
+            "tokenLabel": "Token",
+            "copy": "Copy",
+            "copied": "Copied",
+            "onceWarning": "This is the only time the token is shown. Store it in the agent's or CI's secret store now.",
+            "acknowledge": "I have saved the token",
+            "done": "Done",
+            "wildcardWarning": "* with provision.write can create any plugin; with PLUGIN_AUTO_APPROVE on, its declared RPC scopes are all approved. In production list exact keys."
+        },
+        "error": {
+            "name": "1–64 letters, digits, '.', '_' or '-'",
+            "scopes": "Pick at least one scope",
+            "allowedKeys": "Lower-case keys (letters, digits, -) or *",
+            "expiresInDays": "A whole number of days, 1–{max}"
+        }
     }
 }

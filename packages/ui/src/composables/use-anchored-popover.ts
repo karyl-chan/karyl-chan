@@ -37,7 +37,9 @@ export function useAnchoredPopover(options: AnchoredPopoverOptions) {
     function place(element: HTMLElement) {
         release?.();
         release = null;
-        for (const property of ['--anchored-block', '--anchored-inline', 'margin', 'inset', 'position-area', 'min-width']) {
+        for (const property of [
+            '--anchored-block', '--anchored-inline', 'margin', 'inset', 'position-area', 'transform-origin', 'min-width'
+        ]) {
             element.style.removeProperty(property);
         }
         const anchor = options.anchor();
@@ -60,9 +62,8 @@ export function useAnchoredPopover(options: AnchoredPopoverOptions) {
         if (options.open.value && !isPopoverOpen(element)) {
             place(element);
             showPopover(element);
-            if (!isElement(options.anchor()) && options.anchor()) {
-                requestAnimationFrame(() => keepInViewport(element));
-            }
+            const anchor = options.anchor();
+            if (anchor && !isElement(anchor)) requestAnimationFrame(() => keepInViewport(element, anchor));
         } else if (!options.open.value && isPopoverOpen(element)) {
             hidePopover(element);
         }

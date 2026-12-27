@@ -46,6 +46,7 @@ import { MAX_DOWNLOAD_BATCHES } from "../src/modules/command-system/webhook-forw
 import type { BehaviorWebhookActionRow } from "../src/modules/behavior/models/behavior-webhook-action.model.js";
 import { encryptSecret } from "../src/utils/crypto.js";
 import { parseAllowlistEntries } from "../src/utils/webhook-allowlist.js";
+const WEBHOOK = { name: "WEBHOOK_PRIVATE_ALLOWLIST" };
 
 const realPolicy = await vi.importActual<typeof import("../src/utils/host-policy.js")>(
   "../src/utils/host-policy.js",
@@ -165,7 +166,7 @@ function action(url = `http://rebind.invalid:${port}/hooks/weather?x=1`, behavio
   };
 }
 
-const forwarder = () => new WebhookForwarder(parseAllowlistEntries([]), 2000);
+const forwarder = () => new WebhookForwarder(parseAllowlistEntries([], WEBHOOK), 2000);
 
 describe("fetchReplyFiles — downloading", () => {
   it("fetches each path from the webhook URL's origin, pinned, without credentials", async () => {
@@ -253,7 +254,7 @@ describe("fetchReplyFiles — limits and failures", () => {
 
   it("gives up on a receiver that does not answer within the timeout", async () => {
     const started = Date.now();
-    const result = await new WebhookForwarder(parseAllowlistEntries([]), 100).fetchReplyFiles(action(), [
+    const result = await new WebhookForwarder(parseAllowlistEntries([], WEBHOOK), 100).fetchReplyFiles(action(), [
       { name: "slow.png", path: "/hang" },
     ]);
     expect(result.ok).toBe(false);
@@ -283,7 +284,7 @@ describe("fetchReplyFiles — the real target policy", () => {
   });
 
   it("refuses a loopback origin, allowlisted or not", async () => {
-    const result = await new WebhookForwarder(parseAllowlistEntries(["127.0.0.1"])).fetchReplyFiles(
+    const result = await new WebhookForwarder(parseAllowlistEntries(["127.0.0.1"], WEBHOOK)).fetchReplyFiles(
       action(`http://127.0.0.1:${port}/hook`),
       [{ name: "a.png", path: "/files/a.png" }],
     );
@@ -309,7 +310,7 @@ describe("fetchReplyFiles — the real target policy", () => {
 
 /** A batch of one /hold file for `behaviorId`, with a long timeout. */
 const holdBatch = (behaviorId: number) =>
-  new WebhookForwarder(parseAllowlistEntries([]), 3000).fetchReplyFiles(action(undefined, behaviorId), [
+  new WebhookForwarder(parseAllowlistEntries([], WEBHOOK), 3000).fetchReplyFiles(action(undefined, behaviorId), [
     { name: "h.bin", path: "/hold" },
   ]);
 
@@ -331,7 +332,7 @@ describe("fetchReplyFiles — downloads in flight", () => {
   it("fails a batch whose timeout ends while it waits", async () => {
     const busy = [holdBatch(21), holdBatch(22)];
     await untilHolding(2);
-    const waited = await new WebhookForwarder(parseAllowlistEntries([]), 100).fetchReplyFiles(action(undefined, 23), [
+    const waited = await new WebhookForwarder(parseAllowlistEntries([], WEBHOOK), 100).fetchReplyFiles(action(undefined, 23), [
       { name: "a.png", path: "/files/a.png" },
     ]);
     expect(waited).toEqual({
@@ -352,7 +353,7 @@ describe("fetchReplyFiles — downloads in flight", () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(holding).toBe(1); // its second batch waits on its own turn
     // another behavior still gets a process-wide turn, at once
-    const other = await new WebhookForwarder(parseAllowlistEntries([]), 1000).fetchReplyFiles(action(undefined, 32), [
+    const other = await new WebhookForwarder(parseAllowlistEntries([], WEBHOOK), 1000).fetchReplyFiles(action(undefined, 32), [
       { name: "a.png", path: "/files/a.png" },
     ]);
     expect(other.ok).toBe(true);
@@ -366,7 +367,7 @@ describe("fetchReplyFiles — downloads in flight", () => {
   it("a target check that hangs ends with the timeout and gives its turn back", async () => {
     vi.mocked(hostPolicy.resolveWebhookTarget).mockImplementationOnce(() => new Promise(() => {}));
     const started = Date.now();
-    const hung = await new WebhookForwarder(parseAllowlistEntries([]), 100).fetchReplyFiles(action(undefined, 41), [
+    const hung = await new WebhookForwarder(parseAllowlistEntries([], WEBHOOK), 100).fetchReplyFiles(action(undefined, 41), [
       { name: "a.png", path: "/files/a.png" },
     ]);
     expect(hung.ok).toBe(false);

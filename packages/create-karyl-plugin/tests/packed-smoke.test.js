@@ -105,7 +105,7 @@ async function waitForHttp(url, child, logs) {
 }
 
 test(
-  "packed initializer produces an installable, buildable dark-mode plugin",
+  "packed initializer produces an installable, buildable dark-mode service",
   { timeout: 180_000 },
   async () => {
     const scratch = await mkdtemp(join(tmpdir(), "create-karyl-plugin-pack-"));
@@ -216,8 +216,12 @@ test(
         PORT: String(port),
         BOT_URL: "http://127.0.0.1:1",
         PLUGIN_URL: `http://127.0.0.1:${port}`,
+        KARYL_ADMIN_DISCORD_IDS: "123456789012345678, not-an-id",
+        SESSION_SECRET: "smoke-test-session-secret",
       };
       delete runtimeEnv.KARYL_PLUGIN_SETUP_SECRET;
+      delete runtimeEnv.KARYL_ISSUER;
+      delete runtimeEnv.DATA_DIR;
       let stdout = "";
       let stderr = "";
       child = spawn(process.execPath, [join(generatedDir, "dist", "index.js")], {
@@ -247,6 +251,24 @@ test(
         status: "not_ready",
         state: "serving_dark",
       });
+
+      // Start-up initialization ran before the server came up: migrated,
+      // admins from KARYL_ADMIN_DISCORD_IDS.
+      assert.deepEqual(
+        JSON.parse(await readFile(join(generatedDir, "data", "state.json"), "utf8")),
+        { schemaVersion: 1, admins: ["123456789012345678"] },
+      );
+
+      // The service's own pages are mounted on the SDK server.
+      const home = await fetch(`http://127.0.0.1:${port}/`);
+      assert.equal(home.status, 200);
+      assert.match(home.headers.get("content-type") ?? "", /text\/html/);
+      const me = await fetch(`http://127.0.0.1:${port}/api/me`);
+      assert.equal(me.status, 401);
+      // No KARYL_ISSUER: login says so instead of pretending to refuse.
+      const login = await fetch(`http://127.0.0.1:${port}/auth/karyl?token=x.y.z`);
+      assert.equal(login.status, 503);
+      assert.equal((await login.json()).error, "login_not_configured");
       assert.equal(child.exitCode, null, logs());
     } finally {
       if (child?.exitCode === null) {

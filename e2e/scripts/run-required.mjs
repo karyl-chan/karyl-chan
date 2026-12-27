@@ -64,6 +64,11 @@ const scenarios = [
     marker: "#66 event transport negotiation E2E",
   },
   {
+    path: "provisioning",
+    file: "dist/src/provisioning.e2e.js",
+    marker: "provisioning API E2E (#289)",
+  },
+  {
     path: "chaos recovery",
     file: "dist/src/chaos-scenarios.chaos.js",
     marker: "plugin-platform chaos recovery",

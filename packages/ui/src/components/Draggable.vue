@@ -1,14 +1,19 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue'
+import { nextTick, onBeforeUnmount, ref } from 'vue'
+
+/**
+ * Draggable — lets a finger or a mouse move its content inside a boundary. Let go of past the boundary, it glides
+ * back in with Master UI's motion, the one a sortable item moves with, or at once under reduced motion.
+ */
 
 interface Props {
-    /** 邊界元素（預設為父元素） */
+    /** The boundary element; the parent by default. */
     bounds?: HTMLElement | null
-    /** 距離邊界的最小 padding（px） */
+    /** Room to keep from the boundary, in px. */
     boundaryPadding?: number
-    /** 判定拖曳起始的位移門檻（px），避免誤判點擊 */
+    /** How far the pointer travels, in px, before a press becomes a drag instead of a click. */
     dragThreshold?: number
-    /** 是否啟用拖曳 */
+    /** Turn dragging off. */
     disabled?: boolean
 }
 
@@ -21,9 +26,9 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
     (e: 'dragStart'): void
-    /** 拖曳放開的當下觸發（尚未完成 snap 回邊界） */
+    /** The drag was let go of; the glide back inside the boundary has not run yet. */
     (e: 'dragEnd'): void
-    /** 位置穩定（含 snap 動畫結束）後觸發 */
+    /** The position is final, after the glide back when there is one. */
     (e: 'positionSettled'): void
 }>()
 
@@ -92,17 +97,17 @@ function onPointerUp(e: PointerEvent) {
     hasStartedDrag = false
     emit('dragEnd')
 
-    // 攔截因拖曳結束觸發的 click，避免意外觸發按鈕動作
+    // Swallow the click the release makes, so a dragged button does not act.
     const suppressClick = (clickE: Event) => {
         clickE.stopPropagation()
         clickE.preventDefault()
         window.removeEventListener('click', suppressClick, true)
     }
     window.addEventListener('click', suppressClick, true)
-    // 保險：若 click 未如預期觸發，下一輪 tick 移除
+    // No click came: stop listening on the next tick.
     setTimeout(() => window.removeEventListener('click', suppressClick, true), 0)
 
-    // 超出邊界時以 transition 漸變移回
+    // Past the boundary: glide back in.
     const el = rootRef.value
     const boundsRect = resolveBoundsRect()
     if (!el || !boundsRect)
@@ -124,22 +129,32 @@ function onPointerUp(e: PointerEvent) {
         isSnapping.value = true
         dragX.value += adjustX
         dragY.value += adjustY
+        void nextTick(settleWithoutGlide)
     }
     else {
-        // 不需 snap：位置已穩定
         emit('positionSettled')
     }
 }
 
-function onTransitionEnd(e: TransitionEvent) {
-    // 只處理 root 自身的 transform 過渡；避免子元素（如 AiStyleButton 的 outline）
-    // 的 transform transition 冒泡後誤觸 positionSettled
-    if (e.target !== rootRef.value)
+function settle() {
+    isSnapping.value = false
+    emit('positionSettled')
+}
+
+/** With no transition running (reduced motion, a hidden element) no `transitionend` will come: settle now. */
+function settleWithoutGlide() {
+    if (!isSnapping.value)
         return
-    if (e.propertyName === 'transform') {
-        isSnapping.value = false
-        emit('positionSettled')
-    }
+    const gliding = rootRef.value?.getAnimations?.()
+        .some((animation) => (animation as CSSTransition).transitionProperty === 'transform')
+    if (!gliding)
+        settle()
+}
+
+function onTransitionEnd(e: TransitionEvent) {
+    // Only the root's own transform: a transition inside the content bubbles here too.
+    if (e.target === rootRef.value && e.propertyName === 'transform')
+        settle()
 }
 
 onBeforeUnmount(() => {
@@ -173,6 +188,12 @@ onBeforeUnmount(() => {
 }
 
 .draggable.is-snapping {
-    transition: transform 0.35s cubic-bezier(0.22, 0.61, 0.36, 1);
+    transition: transform var(--duration-base) var(--easing-glide);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .draggable.is-snapping {
+        transition: none;
+    }
 }
 </style>

@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { useBreakpoint } from '../composables/use-breakpoint';
 import { useAnchoredPopover, useTriggerAria, useTriggerPress } from '../composables/use-anchored-popover';
-import type { Placement, VirtualElement } from '../lib/anchor';
+import { isElement, placementClasses, type Placement, type VirtualElement } from '../lib/anchor';
 import AppModal from './AppModal.vue';
 
 /**
@@ -81,6 +81,10 @@ const { onToggle, onKeydown, update } = useAnchoredPopover({
     sameWidth: () => props.sameWidth,
     closeOnEscape: () => props.closeOnEscape
 });
+/** A point has no edges to line up with: `placement` applies to an element only. */
+const placed = computed(() => (props.referenceEl && !isElement(props.referenceEl)
+    ? []
+    : placementClasses('popover', props.placement)));
 const trigger = useTriggerPress(isOpen);
 useTriggerAria(triggerWrap, isOpen, 'dialog');
 
@@ -111,7 +115,7 @@ defineExpose({ open, close, toggle, update });
             v-if="!isMobile"
             ref="popoverEl"
             :popover="closeOnClickOutside ? 'auto' : 'manual'"
-            class="popover"
+            :class="['popover', placed]"
             v-bind="$attrs"
             @toggle="onToggle"
             @keydown="onKeydown"

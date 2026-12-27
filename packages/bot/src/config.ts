@@ -152,6 +152,19 @@ export interface AppConfig {
     /** Pino log level. Defaults to "info" in production, "debug" otherwise. */
     level: string;
   };
+  provision: {
+    /**
+     * PROVISION_API_ENABLED — the machine setup channel (ADR 0005): when
+     * false (the default) /api/provision/* and /api/machine-tokens answer
+     * 404 and the admin page is hidden.
+     */
+    apiEnabled: boolean;
+    /**
+     * PROVISION_API_ALLOWED_CIDRS — IPs / CIDRs a machine token may call
+     * /api/provision/* from, matched against `request.ip`. Empty = any.
+     */
+    allowedCidrs: string[];
+  };
   voice: {
     /** Override the resolved ffmpeg path. Empty/unset → resolve from PATH. */
     ffmpegPath: string | null;
@@ -381,6 +394,10 @@ function loadConfig(): AppConfig {
     logging: {
       level: strEnv("LOG_LEVEL") ?? (env === "production" ? "info" : "debug"),
     },
+    provision: {
+      apiEnabled: parseBoolEnv("PROVISION_API_ENABLED", false),
+      allowedCidrs: parseCidrListEnv("PROVISION_API_ALLOWED_CIDRS"),
+    },
     voice: {
       ffmpegPath: strEnv("FFMPEG_PATH"),
       serviceUrl: strEnv("VOICE_SERVICE_URL"),
@@ -458,7 +475,21 @@ export const config: AppConfig = loadConfig();
  * instead of silently allowing nothing.
  */
 export const webhookAllowlist: readonly AllowlistEntry[] = Object.freeze(
-  parseAllowlistEntries(config.behavior.webhookPrivateAllowlist),
+  parseAllowlistEntries(config.behavior.webhookPrivateAllowlist, {
+    name: "WEBHOOK_PRIVATE_ALLOWLIST",
+  }),
+);
+
+/**
+ * PROVISION_API_ALLOWED_CIDRS parsed once at boot (IPs and CIDRs only —
+ * it is matched against the client's address, nothing is resolved).
+ * Fail-fast like webhookAllowlist. Empty = no address restriction.
+ */
+export const provisionAllowedCidrs: readonly AllowlistEntry[] = Object.freeze(
+  parseAllowlistEntries(config.provision.allowedCidrs, {
+    name: "PROVISION_API_ALLOWED_CIDRS",
+    allowHostnames: false,
+  }),
 );
 
 /**

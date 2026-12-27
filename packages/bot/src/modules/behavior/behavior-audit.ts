@@ -35,7 +35,18 @@ export type BehaviorAuditAction =
   | "behavior.service.create"
   | "behavior.service.update"
   | "behavior.service.delete"
-  | "behavior.service.trigger";
+  | "behavior.service.trigger"
+  | "behavior.service.machine_managed";
+
+/**
+ * Who made a write: the request (its signed-in admin, `authUserId`), or an
+ * explicit actor id — `machine:<tokenId>` for the provisioning API (#289).
+ */
+export type BehaviorWriteActor = FastifyRequest | string;
+
+function actorIdOf(actor: BehaviorWriteActor): string {
+  return typeof actor === "string" ? actor : (actor.authUserId ?? "unknown");
+}
 
 /**
  * Record one behavior write. Never throws: it runs after the write is
@@ -45,13 +56,13 @@ export type BehaviorAuditAction =
  * failures; anything else is logged here as an error.
  */
 export async function auditBehaviorWrite(
-  request: FastifyRequest,
+  actor: BehaviorWriteActor,
   action: BehaviorAuditAction,
   target: string,
   context: Record<string, unknown>,
 ): Promise<void> {
   try {
-    await recordAudit(request.authUserId ?? "unknown", action, target, context);
+    await recordAudit(actorIdOf(actor), action, target, context);
   } catch (err) {
     botEventLog.record(
       "error",

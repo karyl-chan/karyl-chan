@@ -1,5 +1,15 @@
 import Fastify, { FastifyInstance } from "fastify";
-import { config, resolveTrustProxy } from "../../config.js";
+import type { DestinationStream } from "pino";
+import {
+  config,
+  provisionAllowedCidrs,
+  resolveTrustProxy,
+} from "../../config.js";
+import type { AllowlistEntry } from "../../utils/webhook-allowlist.js";
+import {
+  createProvisionGate,
+  isProvisionPath,
+} from "../provisioning/provision-auth.js";
 import {
   CLOUDFLARE_CIDRS_V4,
   CLOUDFLARE_CIDRS_V6,
@@ -52,6 +62,10 @@ const pluginWriteRateLimiter = new RateLimiter({ windowMs: 60_000, max: 600 });
 // trusted plugin code: its calls get a far lower ceiling, per run (per
 // token) — how many runs a behavior gets is takeBehaviorRun's business.
 const behaviorCallbackRateLimiter = new RateLimiter({ windowMs: 60_000, max: 60 });
+// Machine tokens (ADR 0005) are held by an agent or CI: a setup run makes
+// a handful of writes, so 60/min per token is roomy and still stops a loop.
+const machineWriteRateLimiter = new RateLimiter({ windowMs: 60_000, max: 60 });
+
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 // Interaction replies/followups must never be throttled — they're the
 // response to a user action (at most 1 + 5 followups per interaction),
@@ -128,6 +142,7 @@ declare module "fastify" {
      * BEHAVIOR_CALLBACK_PATHS. Never both.
      */
     behaviorCallback?: BehaviorCallbackPrincipal;
+    // machinePrincipal (ADR 0005) is declared in provisioning/provision-auth.ts
   }
 }
 
@@ -165,6 +180,16 @@ export interface CreateWebServerOptions {
   commandNamespace?: import("../command-system/command-namespace.js").CommandNamespace;
   /** The runtime's webhook forwarder (behavior test-fire). */
   webhookForwarder?: import("../command-system/webhook-forwarder.service.js").WebhookForwarder;
+  /**
+   * Override the machine setup channel's settings for tests; production
+   * uses PROVISION_API_ENABLED / PROVISION_API_ALLOWED_CIDRS.
+   */
+  provision?: {
+    enabled?: boolean;
+    allowedCidrs?: readonly AllowlistEntry[];
+  };
+  /** Tests only: where the request logger writes (default stdout). */
+  logStream?: DestinationStream;
 }
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -205,8 +230,12 @@ export async function createWebServer(
     CLOUDFLARE_CIDRS_V6,
   );
   const server = Fastify({
+    // Only the level: Fastify's default request serializer logs method,
+    // url, host and remote address — no headers, so a bearer (session,
+    // plugin or machine token) never reaches the log.
     logger: {
       level: config.logging.level,
+      ...(options.logStream ? { stream: options.logStream } : {}),
     },
     bodyLimit: config.web.bodyLimitBytes,
     // Ajv takes its options at the factory only. The plugin RPC family
@@ -227,6 +256,14 @@ export async function createWebServer(
   const auth = getSessionStore();
   const jwt = options.jwtService ?? defaultJwtService;
   const authEnabled = ownerIds.length > 0;
+  const provisionEnabled =
+    options.provision?.enabled ?? config.provision.apiEnabled;
+  // Its own per-IP failure limiter: a scanner throwing tokens at the
+  // channel gets 429 before any further lookup.
+  const provisionGate = createProvisionGate({
+    enabled: provisionEnabled,
+    allowedCidrs: options.provision?.allowedCidrs ?? provisionAllowedCidrs,
+  });
 
   if (!authEnabled) {
     // Refuse to boot in production rather than silently serve admin APIs
@@ -294,6 +331,16 @@ export async function createWebServer(
           return;
         }
         request.behaviorCallback = callback;
+        return;
+      }
+      // Machine setup channel (ADR 0005). Before the dev bypass below, so
+      // a bot with no owner still never hands these paths the synthetic
+      // admin. Only a machine token gets in — it sets machinePrincipal
+      // and nothing else, so it passes no requireCapability /
+      // requireOwner; sent to any other /api path it reaches
+      // verifyAccessToken below and is refused there.
+      if (isProvisionPath(path)) {
+        await provisionGate(request, reply);
         return;
       }
     }
@@ -375,6 +422,16 @@ export async function createWebServer(
       return;
     }
     if (THROTTLE_EXEMPT_PATHS.has(path)) return;
+    if (request.machinePrincipal) {
+      if (
+        machineWriteRateLimiter.isRateLimited(
+          `machine:${request.machinePrincipal.tokenId}`,
+        )
+      ) {
+        reply.code(429).send({ error: "Too many machine token requests, slow down" });
+      }
+      return;
+    }
     if (request.pluginAuth) {
       if (
         pluginWriteRateLimiter.isRateLimited(
@@ -756,6 +813,8 @@ export async function createWebServer(
     reconciler: options.reconciler,
     commandNamespace: options.commandNamespace,
     webhookForwarder: options.webhookForwarder,
+    ownerIds,
+    provisionEnabled,
     dmInbox: options.dmInbox,
     dmLimiter: options.dmLimiter,
     pluginAttachmentTimeoutMs: options.pluginAttachmentTimeoutMs,
@@ -779,7 +838,12 @@ export async function createWebServer(
       // this path returns 404 there too — endpoint enumeration only
       // matters once auth is on.
       if (request.url.startsWith("/api")) {
-        if (request.authUserId || request.pluginAuth || request.behaviorCallback) {
+        if (
+          request.authUserId ||
+          request.pluginAuth ||
+          request.behaviorCallback ||
+          request.machinePrincipal
+        ) {
           reply.code(404).send({ error: "Not Found" });
         } else {
           reply.code(401).send({ error: "Unauthorized" });

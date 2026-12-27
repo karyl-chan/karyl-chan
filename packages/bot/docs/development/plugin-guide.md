@@ -242,6 +242,70 @@ verifies the `plugin-session` JWT itself (see
 Discord `?token=` links land directly on the path; no prior bot access
 token is required.
 
+**Cookies are stripped by default.** The proxy removes the request's
+`cookie` header and drops every `set-cookie` the plugin answers with, so
+a plugin without a [Cookie Session](#cookie-session) never sees a cookie
+and cannot set one. Carry the session in the query string, in
+`Authorization`, or (WebSocket) in the first message.
+
+### Cookie Session
+
+A WebUI that needs a classic cookie session can ask for one:
+
+1. **Declare it** in the manifest: `cookie_session: true` (SDK:
+   `definePlugin({ cookieSession: true, … })`). A declaration is only a
+   request.
+2. **An admin grants it** on the plugin's Security tab in the bot's admin
+   UI. The switch can only be turned on while the manifest declares
+   `cookie_session: true`; registration never grants it. The grant
+   survives re-registration. A manifest that stops declaring it turns
+   forwarding off at once (the grant is kept and applies again if the
+   manifest declares it again). Granting and revoking are written to the
+   admin audit log.
+
+While both hold, the bot gives the plugin its own cookie namespace,
+`kcp.<pluginKey>.`, and the plugin uses ordinary cookie names:
+
+- **Request.** Only cookies named `kcp.<pluginKey>.<name>` are forwarded,
+  as `<name>`. Every other cookie — the bot's own, other plugins' — is
+  removed.
+- **Response.** `set-cookie: sid=…` reaches the browser as
+  `kcp.<pluginKey>.sid=…`, rewritten as follows; a cookie that breaks a
+  rule is dropped, not repaired:
+
+  | Attribute | Rule |
+  |-----------|------|
+  | name | must be a valid cookie name; a name starting with `kcp.`, `__Host-` or `__Secure-` is dropped |
+  | value | must be a valid cookie value; `name=value` (after the prefix) at most 4096 bytes |
+  | `Path` | always `/plugin/<pluginKey>/` |
+  | `Domain` | always removed |
+  | `HttpOnly` | always set |
+  | `Secure` | set when the client reached the bot over HTTPS (`x-forwarded-proto` from a trusted proxy counts) |
+  | `SameSite` | `Strict` is kept; anything else (absent, `Lax`, `None`) becomes `Lax` |
+  | `Max-Age` / `Expires` | capped at 30 days; unparsable → dropped; absent → session cookie |
+  | others (`Partitioned`, `Priority`, …) | removed |
+
+  At most 20 `set-cookie` headers per response are kept; the rest are
+  dropped.
+
+The same rules apply to the WebSocket proxy (the upgrade request's
+`cookie`, a `set-cookie` on the `101` or on a refusal).
+
+When the grant is revoked the proxy simply stops forwarding: requests
+carry no cookie again and the plugin's `set-cookie` headers are dropped.
+No expiring `set-cookie` is sent; cookies left in browsers stay scoped to
+`/plugin/<pluginKey>/` and are never sent to the bot's other paths.
+
+**CSRF is the plugin's job.** `SameSite=Lax` (or `Strict`) is the
+baseline the bot enforces, but a plugin with a Cookie Session must
+protect every state-changing request itself — a CSRF token, or a check
+that `Origin` is the bot's origin.
+
+All plugins share the bot's origin. The namespace keeps cookies apart on
+the server side (the bot never forwards another namespace), but script
+running on the origin can write `document.cookie`; a plugin should not
+treat a cookie as proof that it set it.
+
 ### Proxy conditions
 
 - The plugin's DB record must exist with `status === 'active'` (the
@@ -281,13 +345,16 @@ Conditions, which differ from the HTTP proxy:
 - **Origin.** A request whose `Origin` is neither the `WEB_BASE_URL`
   origin nor the origin of the request's own `Host` gets `403`. A
   request without `Origin` (a non-browser client) is allowed.
-- **Authentication.** The `cookie` header is removed, as on HTTP. Pass
-  a token in the query string or in the first message (for example one
-  derived from the `plugin-session` JWT) and verify it in the plugin.
+- **Authentication.** Cookies follow the HTTP rules: removed, unless the
+  plugin has a [Cookie Session](#cookie-session), in which case only its
+  own namespace is forwarded. Otherwise pass a token in the query string
+  or in the first message (for example one derived from the
+  `plugin-session` JWT) and verify it in the plugin.
   `Authorization` and every `Sec-WebSocket-*` header are forwarded.
   `x-forwarded-for` / `-proto` / `-host` are replaced with the bot's
   values; `forwarded` and `x-real-ip` are removed.
-- A `set-cookie` on the `101` gets the same Path/Domain rewrite as HTTP.
+- A `set-cookie` on the `101` (or on a refusal) follows the same rules as
+  HTTP: dropped without a Cookie Session, validated and rewritten with one.
 - A non-`101` reply (for example `401`) is passed to the client with its
   status, headers and body, then the connection closes.
 - The plugin must answer the upgrade within 10 seconds, otherwise the

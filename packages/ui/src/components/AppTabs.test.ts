@@ -144,6 +144,8 @@ describe('AppTabsRouted', () => {
 
         const tabs = take(document.querySelectorAll<HTMLElement>('.karyl-tabs-primary [role="tab"]'), 4);
         expect(tabs.map((t) => t.getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1']);
+        // Every tab links to the same path: only aria-selected may tell the current one apart.
+        expect(tabs.filter((t) => t.hasAttribute('aria-current'))).toEqual([]);
         const panel = document.querySelector<HTMLElement>('[role="tabpanel"]')!;
         expect(tabs[0].getAttribute('aria-controls')).toBe(panel.id);
 
