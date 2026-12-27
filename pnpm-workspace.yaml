@@ -28,3 +28,9 @@ allowBuilds:
   # otlp-http), never protobuf/grpc, so protobufjs's postinstall codegen
   # is dead weight — deny the build.
   protobufjs: false
+
+# pnpm 11 refuses a version younger than 24 hours, in the lockfile too. Exempt
+# by exact version only, so the wait still covers every other release. An
+# entry can go once its version is a day old.
+minimumReleaseAgeExclude:
+  - "@master/ui@2.6.0"
