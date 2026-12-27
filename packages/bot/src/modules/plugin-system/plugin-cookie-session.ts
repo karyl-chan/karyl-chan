@@ -22,7 +22,9 @@
  *     or breaks a rule is dropped, not repaired.
  *
  * The bot's own cookies must never use the `kcp.` prefix: that is what
- * keeps them out of every plugin's namespace.
+ * keeps them out of every plugin's namespace. Pinned by
+ * tests/bot-cookie-reserved-prefix.test.ts, which scans the bot's source
+ * (backend and frontend) for cookies set with a literal `kcp.` name.
  */
 
 /** Prefix reserved for plugin namespaces; the bot never names a cookie with it. */
