@@ -80,7 +80,8 @@ attach(root);
 const PROPS = [
     'display', 'position', 'padding', 'margin', 'background-color', 'background-image', 'border-top-width',
     'border-top-style', 'border-radius', 'box-shadow', 'color', 'font-size', 'font-weight', 'gap',
-    'grid-template-columns', 'width', 'height', 'opacity', 'outline-style', 'appearance', 'text-decoration-line'
+    'grid-template-columns', 'width', 'height', 'opacity', 'outline-style', 'appearance', 'text-decoration-line',
+    'white-space'
 ];
 
 function looksBare(element: Element): boolean {

@@ -39,8 +39,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@master/icons-vue": "1.0.6",
-    "@master/ui": "2.3.3"
+    "@master/icons-vue": "1.1.0",
+    "@master/ui": "2.6.0"
   },
   "peerDependencies": {
     "pinia": ">=3",
@@ -53,9 +53,9 @@
     }
   },
   "devDependencies": {
-    "@master/css": "2.1.9",
-    "@master/css-compiler": "2.1.9",
-    "@master/css-preset": "2.1.9",
+    "@master/css": "2.3.2",
+    "@master/css-compiler": "2.3.2",
+    "@master/css-preset": "2.3.2",
     "@vitejs/plugin-vue": "^5.2.4",
     "@vue/test-utils": "^2.4.8",
     "@vue/tsconfig": "^0.7.0",

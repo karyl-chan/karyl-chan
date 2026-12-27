@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
- * AppConfirmDialog — a yes/no question on a small Master UI dialog (`dialog-sm`).
+ * AppConfirmDialog — a yes/no question on a small Master UI dialog (`dialog-sm`), a `role="alertdialog"` as its
+ * contract writes a confirmation.
  *
- * The message is the dialog's description, and the actions sit in the footer with the confirming one
+ * The message is the dialog's description, read when it opens, and the actions sit in the footer with the confirming one
  * last: `btn btn-primary`, or `btn btn-primary btn-danger` for a destructive one. While `loading` the
  * confirming button is busy (`aria-busy`, a spinner beside its label): it keeps its face and the focus but
  * confirms nothing more, and the dialog cannot be dismissed.
@@ -48,6 +49,7 @@ const emit = defineEmits<{
 
 <template>
     <AppModal
+        role="alertdialog"
         :visible="visible"
         :title="title"
         :description="message"

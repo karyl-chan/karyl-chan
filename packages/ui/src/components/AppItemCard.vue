@@ -233,7 +233,7 @@ const style = computed(() => ({
     inset-inline-start: var(--card-padding);
     color: var(--color-text-muted);
 }
-/* Before the chevron: 2rem is its 1rem and the summary's gap, the room accordion-content leaves under it too. */
+/* Before the chevron: 2rem is its 1rem and the summary's gap, the most room accordion-content leaves under it. */
 .karyl-item-card-trailing {
     inset-inline-end: calc(var(--card-padding) + 2rem);
 }

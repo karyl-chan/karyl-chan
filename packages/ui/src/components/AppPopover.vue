@@ -77,6 +77,7 @@ const { onToggle, onKeydown, update } = useAnchoredPopover({
     popover: popoverEl,
     anchor: () => props.referenceEl ?? (triggerWrap.value?.firstElementChild as HTMLElement | null) ?? null,
     open: desktopOpen,
+    surface: 'popover',
     placement: () => props.placement,
     sameWidth: () => props.sameWidth,
     closeOnEscape: () => props.closeOnEscape

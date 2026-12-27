@@ -14,7 +14,8 @@ import OptionText from './OptionText.vue';
  *
  * - Default: a native `<select class="select">`. The browser owns the list, the keys and, on a phone, its own
  *   picker; where `appearance: base-select` is supported Master UI draws the list in its own material.
- *   Grouped options become `<optgroup>`s.
+ *   Grouped options become `<optgroup>`s (`select-group`), captioned by a `select-label` in that list and by their
+ *   `label` in the platform's own.
  * - `filter`: a Master UI `combobox` — a text field that filters a `listbox` as you type, driven by Master
  *   UI's combobox behavior. For long lists.
  * - Phone-sized viewport, either way: a select-like button that opens a sheet (AppModal) holding the options
@@ -331,7 +332,9 @@ function onSheetPick(index: number) {
                 </button>
                 <option v-if="selectedIndex < 0" class="select-option" value="" disabled>{{ placeholder }}</option>
                 <template v-for="(group, gi) in groups" :key="gi">
-                    <optgroup v-if="group.label !== null" :label="group.label">
+                    <optgroup v-if="group.label !== null" class="select-group" :label="group.label">
+                        <!-- Valid in a customizable select, which Vue's compiler does not know yet and warns about: hence `component`. -->
+                        <component is="legend" class="select-label">{{ group.label }}</component>
                         <option
                             v-for="item in group.items"
                             :key="item.index"
@@ -406,6 +409,8 @@ function onSheetPick(index: number) {
                     </template>
                     <div class="listbox-empty">{{ noMatchesLabel }}</div>
                 </div>
+                <!-- The behavior tells a screen reader here that nothing matches. -->
+                <div class="combobox-status" role="status"></div>
             </div>
             <template v-if="$slots.append" #append>
                 <slot name="append" />
@@ -506,7 +511,7 @@ function onSheetPick(index: number) {
 .karyl-select-trigger {
     --select-indicator: none;
     --icon-size: .875rem;
-    --icon-stroke: 1.5;
+    --icon-stroke: 1;
     --icon-color: var(--color-text-muted);
     display: flex;
     align-items: center;

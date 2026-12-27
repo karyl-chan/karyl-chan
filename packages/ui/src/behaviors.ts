@@ -15,22 +15,30 @@ export * from '@master/ui/behaviors';
  * Their types (a kanban's arrangement, a calendar's options, …), which @master/ui/behaviors itself does not
  * re-export. The chart's are its main module's; its forms re-declare the same ones.
  */
+export type * from '@master/ui/behaviors/barcode.js';
 export type * from '@master/ui/behaviors/calendar.js';
 export type * from '@master/ui/behaviors/carousel.js';
+export type * from '@master/ui/behaviors/cascader.js';
 export type * from '@master/ui/behaviors/chart.js';
 export type * from '@master/ui/behaviors/color-picker.js';
 export type * from '@master/ui/behaviors/combobox.js';
+export type * from '@master/ui/behaviors/copy.js';
 export type * from '@master/ui/behaviors/cropper.js';
+export type * from '@master/ui/behaviors/emoji.js';
 export type * from '@master/ui/behaviors/gantt.js';
 export type * from '@master/ui/behaviors/gradient.js';
 export type * from '@master/ui/behaviors/kanban.js';
+export type * from '@master/ui/behaviors/pan-zoom.js';
 export type * from '@master/ui/behaviors/panel.js';
 export type * from '@master/ui/behaviors/player.js';
+export type * from '@master/ui/behaviors/qr.js';
 export type * from '@master/ui/behaviors/schedule.js';
 export type * from '@master/ui/behaviors/signature.js';
 export type * from '@master/ui/behaviors/sortable.js';
 export type * from '@master/ui/behaviors/stepper.js';
+export type * from '@master/ui/behaviors/suggest.js';
 export type * from '@master/ui/behaviors/tags.js';
 export type * from '@master/ui/behaviors/tour.js';
 export type * from '@master/ui/behaviors/transcript.js';
+export type * from '@master/ui/behaviors/transfer.js';
 export type * from '@master/ui/behaviors/tree.js';

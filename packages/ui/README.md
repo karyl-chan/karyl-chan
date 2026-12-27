@@ -176,7 +176,7 @@ async function remove() {
 **去哪裡查標記怎麼寫：**
 
 - 文件：`https://ui.master.co/components/<名稱>`，例如 `/components/kanban`。
-- 本機：`pnpm --filter @karyl-chan/ui dev` 後打開 <http://localhost:5190/gallery.html>，可以看到 138 個元件
+- 本機：`pnpm --filter @karyl-chan/ui dev` 後打開 <http://localhost:5190/gallery.html>，可以看到 155 個元件
   的樣子。這一頁只載入本套件的 CSS 與 behavior；範例沒有寫到的寬度、底與內距由
   `playground/gallery-stages.ts` 和 `gallery.css` 補上，可以照著看怎麼擺。
 - 每個元件的「合約」（contract）寫明它的 class、該放在哪個元素、靠哪些 ARIA 屬性切換狀態、可以調的 CSS 變數，
@@ -223,8 +223,8 @@ import TrashIcon from '@master/icons-vue/native/16/soft/trash';
 
 | script | 元件 |
 | --- | --- |
-| 必要 | `command`、`calendar`、`kanban`、`sortable`、`tags`、`editable`、`otp`、`stepper`、`wheel`、`dial`、`splitter`、`compare`、`cropper`、`signature`、`color-picker`、`gradient`、`panel` |
-| 選用（沒有也能用，有了才有鍵盤操作等加強） | `tree`、`toolbar`、`chart`、`carousel`、`gantt`、`schedule`、`player`、`transcript`、`avatar`、`range`、`vote`、`scroll-area`（`role="log"`）… |
+| 必要 | `command`、`calendar`、`kanban`、`sortable`、`tags`、`editable`、`otp`、`stepper`、`wheel`、`dial`、`splitter`、`compare`、`cropper`、`signature`、`color-picker`、`gradient`、`panel`、`cascader`、`transfer`、`copy`、`hold`、`pan-zoom` |
+| 選用（沒有也能用，有了才有鍵盤操作等加強） | `tree`、`toolbar`、`chart`、`carousel`、`gantt`、`schedule`、`player`、`transcript`、`avatar`、`range`、`vote`、`table`、`navbar`、`password`、`suggest`、`emoji`、`qr`、`barcode`、`scroll-area`（`role="log"`）… |
 | 已由包裝元件處理，**不要自己掛** | `menu`（`AppMenu`）、`combobox` / `listbox`（`AppSelectField`）、`drawer`（`AppModal` 的手機 sheet）、`toast`（`AppToast`）、`tabs`（`AppTabs` 自帶分頁的鍵盤操作） |
 
 在 Vue 裡用 `useBehavior` 掛上，元素出現時自動掛、元件卸載時自動卸：

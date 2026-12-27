@@ -58,6 +58,7 @@ const { onToggle } = useAnchoredPopover({
     popover: menuEl,
     anchor: () => (triggerWrap.value?.firstElementChild as HTMLElement | null) ?? null,
     open: desktopOpen,
+    surface: 'menu',
     placement: () => props.placement
 });
 const trigger = useTriggerPress(isOpen);

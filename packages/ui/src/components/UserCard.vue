@@ -147,11 +147,11 @@ const showNicknameLine = computed(
 
 /*
  * The banner: card-media in the shape of Discord's banner pictures (600 x 240). While loading it is a skeleton,
- * which sets a corner of its own: here card-media's, the card's less the inset.
+ * which sets a corner of its own: here card-media's.
  */
 .karyl-user-card-banner {
-    --skeleton-radius: calc(var(--card-radius) - var(--card-media-inset) / var(--corner-scale));
-    aspect-ratio: 5 / 2;
+    --skeleton-radius: calc(var(--card-media-radius) / var(--corner-scale));
+    --card-media-ratio: 5 / 2;
 }
 
 /*

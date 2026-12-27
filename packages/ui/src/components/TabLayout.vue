@@ -13,7 +13,7 @@ import { onTablistKeydown, rovingTabKey } from './tab-keyboard';
  * - Sub-tabs: `tabs tabs-sm` under the primary row, or a vertical `tabs` column beside the panel with
  *   `subLayout="sidebar"`.
  * - Phone-sized viewport: the same rows. One longer than the screen scrolls sideways and fades at the edge where
- *   more tabs wait (Master UI's `tabs`), and the selected tab is kept in view. There is no room for a column
+ *   more tabs wait (Master UI's `tabs` and `segmented`), and the selected tab is kept in view. There is no room for a column
  *   beside the panel, so the `sidebar` sub-tabs become the small row.
  *
  * Tabs are buttons, or links when the owner passes `linkComponent` + `linkTo` (AppTabsRouted passes

@@ -33,6 +33,7 @@ describe('AppSelectField', () => {
         const select = w.find('select');
         expect(select.element.value).toBe('1');
         expect(w.findAll('optgroup').map((g) => g.attributes('label'))).toEqual(['Text', 'Voice']);
+        expect(w.findAll('optgroup > legend.select-label').map((l) => l.text())).toEqual(['Text', 'Voice']);
         expect(w.find('label').attributes('for')).toBe(select.attributes('id'));
 
         select.element.value = '0';

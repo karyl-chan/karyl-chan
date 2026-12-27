@@ -35,11 +35,15 @@ export const STAGES: Record<string, Stage> = {
     marquee: { size: 'full' },
     player: { size: 'md' },
     transcript: { size: 'md' },
+    'pan-zoom': { size: 'md' },
+    qr: { size: 'fit', flow: 'stack' },
+    barcode: { size: 'fit' },
     // Structure
     'scroll-area': { on: 'pad', note: 'scrolls' },
     reveal: { size: 'fit' },
     accordion: { size: 'md', on: 'rows' },
     expand: { size: 'md' },
+    flip: { note: 'press it' },
     sortable: { on: 'rows' },
     kanban: { size: 'lg', wide: true },
     swipe: { on: 'flush', note: 'scroll the row sideways for its actions', dress: { '.swipe-content': 'gl-swipe' } },
@@ -58,6 +62,8 @@ export const STAGES: Record<string, Stage> = {
     button: { size: 'fit' },
     toolbar: { size: 'fit' },
     link: { size: 'fit' },
+    hold: { size: 'fit', note: 'press and hold' },
+    copy: { size: 'fit' },
     // Navigation
     skip: { size: 'full', on: 'frame', note: 'Tab into it: the link shows while it has the focus', dress: { main: 'gl-pane' } },
     tabs: { size: 'md' },
@@ -71,6 +77,7 @@ export const STAGES: Record<string, Stage> = {
     pager: { size: 'md' },
     steps: { size: 'lg', wide: true },
     tree: { size: 'xs' },
+    'back-to-top': { note: 'shows once a long page is scrolled' },
     // Forms
     editor: { size: 'md' },
     checkbox: { size: 'fit' },
@@ -91,6 +98,9 @@ export const STAGES: Record<string, Stage> = {
     'color-picker': { size: 'fit' },
     listbox: { size: 'xs', on: 'flush' },
     calendar: { size: 'fit' },
+    seat: { size: 'fit' },
+    transfer: { size: 'full', wide: true },
+    emoji: { size: 'fit', note: 'press it' },
     // Overlays
     dialog: { size: 'fit' },
     lightbox: { size: 'fit' },
@@ -125,6 +135,9 @@ export const STAGES: Record<string, Stage> = {
     sparkline: { size: 'fit' },
     heatmap: { size: 'fit' },
     trace: { size: 'md' },
+    bracket: { size: 'fit' },
+    clock: { size: 'fit' },
+    'org-chart': { size: 'md' },
     // Typography
     quote: { size: 'fit' },
     heading: { size: 'fit', wide: true, dress: { header: 'gl-stack' } },
@@ -134,6 +147,7 @@ export const STAGES: Record<string, Stage> = {
     revision: { size: 'fit' },
     bullets: { size: 'fit' },
     mention: { size: 'fit' },
+    sidenote: { size: 'fit', note: 'press the number' },
     citation: { size: 'md', flow: 'stack', dress: { ol: 'gl-sources' } },
     // Layouts: they arrange a region and never draw a surface, so what they hold brings its own.
     page: { size: 'full', on: 'frame', wide: true, dress: { header: 'gl-bar', main: 'gl-pane', footer: 'gl-bar' } },
@@ -148,7 +162,8 @@ export const STAGES: Record<string, Stage> = {
     masonry: { size: 'full', wide: true, dress: { '.masonry-item': TILE } },
     breakout: { size: 'full', wide: true },
     'sticky-stack': { size: 'md', wide: true, note: 'scroll its stage: the sheets pile up', dress: { article: 'gl-tile' } },
-    form: { size: 'md', wide: true }
+    form: { size: 'md', wide: true },
+    'sticky-foot': { size: 'md', note: 'holds to the foot of a long page' }
 };
 
 /** A quiet landscape or a face for the examples' pictures, which name files that are not in the package. */

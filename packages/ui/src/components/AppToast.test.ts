@@ -98,6 +98,25 @@ describe('AppToast', () => {
         expect(store.items).toHaveLength(0);
     });
 
+    it('takes a toast that was flicked away out of the store, a sticky one too, once it has left', async () => {
+        await render();
+        const store = useToastStore();
+        store.show('stays', 'info', { duration: 0 });
+        store.show('flicked', 'info', { duration: 0 });
+        await nextTick();
+        const [, flicked] = items(2);
+        let left = () => {};
+        const finished = new Promise<void>((resolve) => { left = resolve; });
+        flicked.getAnimations = () => [{ finished } as unknown as Animation];
+
+        // Master UI's toast behavior closes the toast it carried away.
+        flicked.close();
+        await nextTick();
+        expect(store.items).toHaveLength(2);
+        left();
+        await vi.waitFor(() => expect(store.items.map((t) => t.message)).toEqual(['stays']));
+    });
+
     it('renders a close button only for sticky toasts and ignores body clicks on them', async () => {
         await render();
         const store = useToastStore();

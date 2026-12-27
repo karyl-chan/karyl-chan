@@ -172,11 +172,13 @@ describe('AppPopover', () => {
     });
 
     it.each([
-        ['bottom-start', [], {}],
-        ['top-end', ['popover-top', 'popover-end'], {}],
-        ['bottom', ['popover-center'], {}],
-        ['right-start', [], { '--anchored-block': 'span-block-end', '--anchored-inline': 'inline-end' }]
-    ] as const)('places %s with Master UI\'s modifiers, and its anchoring properties where it has none', async (placement, modifiers, style) => {
+        ['bottom-start', []],
+        ['top-end', ['popover-top', 'popover-end']],
+        ['bottom', ['popover-center']],
+        ['right-start', ['popover-inline-end']],
+        ['right-end', ['popover-inline-end', 'popover-end']],
+        ['left', ['popover-inline-start', 'popover-center']]
+    ] as const)('places %s with Master UI\'s modifiers alone', async (placement, modifiers) => {
         mountTracked(AppPopover, {
             attachTo: document.body,
             props: { open: true, placement },
@@ -189,7 +191,7 @@ describe('AppPopover', () => {
         await nextTick();
         const el = popover('placed body');
         expect([...el.classList]).toEqual(['popover', ...modifiers]);
-        for (const [property, value] of Object.entries(style)) expect(el.style.getPropertyValue(property)).toBe(value);
+        for (const property of ['--anchored-block', '--anchored-inline', 'margin']) expect(el.style.getPropertyValue(property)).toBe('');
     });
 
     it('pins the popover at a VirtualElement point, without a trigger wrapper', async () => {

@@ -17,6 +17,8 @@ export interface AnchoredPopoverOptions {
     anchor: () => HTMLElement | VirtualElement | null;
     /** The open state the owner holds. Written back when the browser closes the popover. */
     open: Ref<boolean> | WritableComputedRef<boolean>;
+    /** Which Master UI stylesheet draws it: what its modifiers do not place is placed here. */
+    surface: 'popover' | 'menu';
     placement: () => Placement;
     /** At least as wide as the anchor element. */
     sameWidth?: () => boolean;
@@ -45,7 +47,7 @@ export function useAnchoredPopover(options: AnchoredPopoverOptions) {
         const anchor = options.anchor();
         if (isElement(anchor)) {
             release = anchorTo(anchor, element);
-            for (const [property, value] of Object.entries(placementStyle(options.placement()))) {
+            for (const [property, value] of Object.entries(placementStyle(options.surface, options.placement()))) {
                 element.style.setProperty(property, value);
             }
             if (options.sameWidth?.()) element.style.setProperty('min-width', 'anchor-size(width)');

@@ -19,7 +19,8 @@ import { useBreakpoint } from '../composables/use-breakpoint';
  *
  * Parts follow Master UI's dialog contract: the header holds `title` (or the `#header` slot) and
  * `description`, the default slot is the scrolling `dialog-body`, and `#footer` is `dialog-footer` with the
- * actions, the main one last.
+ * actions, the main one last. `description` also describes the dialog (`aria-describedby`), so it is read when the
+ * dialog opens.
  */
 defineOptions({ inheritAttrs: false });
 
@@ -56,6 +57,7 @@ const { isMobile } = useBreakpoint();
 const root = ref<HTMLDialogElement | null>(null);
 
 const titleId = useId();
+const descriptionId = useId();
 const hasHeader = computed(() => !!props.title || !!slots.header);
 const classes = computed(() => (isMobile.value
     ? ['dialog', 'dialog-sheet', 'dialog-swipe']
@@ -184,6 +186,7 @@ defineExpose({ dialog: root });
             :class="classes"
             :aria-labelledby="hasHeader ? titleId : undefined"
             :aria-label="hasHeader ? undefined : ariaLabel"
+            :aria-describedby="description ? descriptionId : undefined"
             :closedby="closedBy"
             v-bind="$attrs"
             @cancel="onCancel"
@@ -197,7 +200,7 @@ defineExpose({ dialog: root });
                     <h2 v-if="hasHeader" :id="titleId" class="dialog-title">
                         <slot name="header">{{ title }}</slot>
                     </h2>
-                    <p v-if="description" class="dialog-description">{{ description }}</p>
+                    <p v-if="description" :id="descriptionId" class="dialog-description">{{ description }}</p>
                 </header>
                 <button
                     v-if="hasHeader"

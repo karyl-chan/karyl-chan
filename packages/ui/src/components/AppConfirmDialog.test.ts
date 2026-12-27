@@ -23,6 +23,15 @@ async function render(props: Record<string, unknown> = {}) {
 }
 
 describe('AppConfirmDialog', () => {
+    it('is an alert dialog, named by its title and described by its message', async () => {
+        await render();
+        const dialog = document.querySelector('dialog')!;
+        expect(dialog.getAttribute('role')).toBe('alertdialog');
+        const text = (attribute: string) => document.getElementById(dialog.getAttribute(attribute)!)?.textContent?.trim();
+        expect(text('aria-labelledby')).toBe('Delete?');
+        expect(text('aria-describedby')).toBe('Gone for good.');
+    });
+
     it('fills the confirming button with the danger hue for a destructive act', async () => {
         const { mounted, confirm } = await render({ confirmVariant: 'danger' });
         expect([...confirm.classList]).toEqual(['btn', 'btn-primary', 'btn-danger']);

@@ -46,14 +46,17 @@ function parts(placement: Placement): [Side, Align] {
 }
 
 /**
- * Master UI's modifiers for a placement above or below: `popover-top`, `popover-end`, `popover-center`,
- * `menu-top`, `menu-end`. They also set the side margins and the corner the popover grows from. Opening below,
- * lined up with the start edge, is the default and has no class.
+ * Master UI's modifiers for a placement: `popover-top`, `popover-inline-start` / `popover-inline-end` (beside the
+ * anchor), `popover-end`, `popover-center`, `menu-top`, `menu-end`. They also set the margins, where the popover
+ * goes when it does not fit, and the edge it grows from. Opening below, lined up with the start edge, is the default
+ * and has no class. A menu has no modifier for a side or for the middle: `placementStyle` stands in.
  */
 export function placementClasses(surface: 'popover' | 'menu', placement: Placement): string[] {
   const [side, align] = parts(placement);
   const classes: string[] = [];
-  if (side !== 'top' && side !== 'bottom') return classes;
+  const beside = side === 'left' || side === 'right';
+  if (beside && surface === 'menu') return classes;
+  if (beside) classes.push(side === 'left' ? 'popover-inline-start' : 'popover-inline-end');
   if (side === 'top') classes.push(`${surface}-top`);
   if (align === 'end') classes.push(`${surface}-end`);
   if (!align && surface === 'popover') classes.push('popover-center');
@@ -61,11 +64,11 @@ export function placementClasses(surface: 'popover' | 'menu', placement: Placeme
 }
 
 /**
- * The `--anchored` properties for a placement no class covers: beside the anchor (with the recipe's own gap,
- * `--anchored-gap` or 6px, turned to that axis), and a menu centred on it. `span-all` centres, as in
- * `popover-center`.
+ * The `--anchored` properties for a placement no class covers: a menu beside the anchor (with the recipe's own gap,
+ * `--anchored-gap` or 6px, turned to that axis) or centred on it. `span-all` centres, as in `popover-center`.
  */
-export function placementStyle(placement: Placement): Record<string, string> {
+export function placementStyle(surface: 'popover' | 'menu', placement: Placement): Record<string, string> {
+  if (surface === 'popover') return {};
   const [side, align] = parts(placement);
   if (side === 'top' || side === 'bottom') return align ? {} : { '--anchored-inline': 'span-all' };
   return {

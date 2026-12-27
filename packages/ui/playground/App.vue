@@ -155,6 +155,7 @@ async function askDelete() {
                 <AppSelectField v-model="fruit" :options="fruits" label="Native select" hint="Shown on your profile." />
                 <AppSelectField v-model="fruit" :options="fruits" label="Select with error" error="Pick another fruit." />
                 <AppSelectField v-model="channel" :options="channels" label="Filterable" placeholder="Pick a channel" filter />
+                <AppSelectField v-model="channel" :options="channels" label="Native, grouped" placeholder="Pick a channel" />
                 <AppSelectField v-model="outcome" :options="outcomes" label="Options with notes" />
                 <AppSelectField v-model="outcome" :options="outcomes" label="Notes, filterable" filter />
                 <AppTextField v-model="pullRequest" label="With a button" placeholder="#12" hint="A URL or a number in this repository.">
@@ -314,6 +315,7 @@ async function askDelete() {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: var(--spacing-md);
 }
 .pg h1 { margin: 0; font-size: var(--font-size-display, 1.5rem); color: var(--color-text-strong); }

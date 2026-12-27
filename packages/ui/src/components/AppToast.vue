@@ -18,6 +18,7 @@ import { hidePopover, showPopover } from '../lib/top-layer';
  * - `error` / `warn` toasts are `role="alert"` (assertive); the region announces the rest politely.
  * - Timed toasts leave on their own (the store's timer) or on a click; sticky ones (`duration: 0`) carry a
  *   dismiss button and leave only by it.
+ * - A finger or a pen flicks any toast away sideways (Master UI's toast behavior closes it).
  */
 withDefaults(defineProps<{
     /** Accessible name of the region. */
@@ -70,6 +71,16 @@ function isSticky(item: ToastItem) {
 function isAssertive(item: ToastItem) {
     return item.type === 'error' || item.type === 'warn';
 }
+/**
+ * The behavior closed a toast that was flicked away: take it out of the store once it has left the way it was
+ * carried. A new toast shows the region again, and with it this one's exit, so a cancelled exit counts as over too.
+ */
+async function onItemClose(item: ToastItem, event: Event) {
+    const element = event.target as HTMLElement;
+    const leaving = element.getAnimations?.() ?? [];
+    await Promise.allSettled(leaving.map((animation) => animation.finished));
+    toast.dismiss(item.id);
+}
 function onItemClick(item: ToastItem) {
     if (!isSticky(item)) toast.dismiss(item.id);
 }
@@ -94,6 +105,7 @@ function onItemClick(item: ToastItem) {
                 :aria-label="item.message"
                 aria-atomic="true"
                 @click="onItemClick(item)"
+                @close="onItemClose(item, $event)"
             >
                 <component :is="ICON[item.type]" class="icon toast-icon" aria-hidden="true" />
                 <div class="toast-body">
