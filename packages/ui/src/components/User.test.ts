@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
 import UserAvatar from './UserAvatar.vue';
+import UserCard from './UserCard.vue';
 import UserItem from './UserItem.vue';
 import UnreadPill from './UnreadPill.vue';
 
@@ -61,6 +62,36 @@ describe('UserItem', () => {
         await w.setProps({ disabled: true });
         await row.trigger('click');
         expect(w.emitted('click')).toHaveLength(1);
+    });
+
+    it('puts the bot badge at the end of the row, before the trailing slot', () => {
+        const w = mount(UserItem, { props: { name: 'Karyl', isBot: true }, slots: { trailing: '2m' } });
+        expect(w.find('.list-title').text()).toBe('Karyl');
+        expect(w.find('.list-end').text()).toBe('BOT2m');
+        expect(mount(UserItem, { props: { name: 'A' } }).find('.list-end').exists()).toBe(false);
+    });
+});
+
+describe('UserCard', () => {
+    it('colours the banner only from the person\'s own data', async () => {
+        const w = mount(UserCard, { props: { name: 'Alice' } });
+        const banner = () => (w.find('.card-media').element as HTMLElement).style;
+        expect(banner().cssText).toBe('');
+        await w.setProps({ accentColor: 0x00ff00 });
+        expect(banner().backgroundColor).toBe('rgb(0, 255, 0)');
+        await w.setProps({ bannerUrl: 'https://example.test/b.png' });
+        expect(w.find('img.card-media').attributes('src')).toBe('https://example.test/b.png');
+        expect(banner().backgroundColor).toBe('');
+        await w.setProps({ loading: true });
+        expect(w.find('.card-media').classes()).toContain('skeleton');
+        expect(banner().cssText).toBe('');
+    });
+
+    it('names the person in the title, with the bot badge beside it, and announces an error', () => {
+        const w = mount(UserCard, { props: { name: 'Karyl', isBot: true, error: 'No profile' } });
+        expect(w.find('h3.card-title').text()).toBe('Karyl');
+        expect(w.find('.badge.card-action').text()).toBe('BOT');
+        expect(w.find('[role="alert"] .alert-description').text()).toBe('No profile');
     });
 });
 

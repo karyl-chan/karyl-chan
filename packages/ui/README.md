@@ -1,7 +1,7 @@
 # @karyl-chan/ui 使用指南
 
 karyl-chan 的 bot 前端與各 plugin webui 共用的 Vue UI。外觀與元件全部來自 [Master UI](https://ui.master.co)，
-套上 karyl 的主題：品牌色是 Discord blurple、深色面板仿 Discord、圓角較小。
+用它的預設主題：配色、圓角、陰影、字級、動效都是 Master UI 的值，本套件不另外定義。
 
 **使用端不需要 Master CSS。**不用安裝 `@master/css`，也不用設定它的 Vite 插件或編譯器。Master UI 的樣式表已經在
 本套件建置時編成純 CSS，需要 script 的元件，其 behavior 也由本套件轉出。
@@ -82,7 +82,7 @@ pnpm add @master/icons-vue
 ```ts
 // main.ts
 import '@karyl-chan/ui/base.css'; // reset 與基本排版（Master CSS preset 的 base 層）
-import '@karyl-chan/ui/ui.css';   // Master UI 全部元件與 layout、karyl 主題
+import '@karyl-chan/ui/ui.css';   // Master UI 的主題、全部元件與 layout
 ```
 
 到這裡就設定完了。
@@ -167,10 +167,19 @@ async function remove() {
 **去哪裡查標記怎麼寫：**
 
 - 文件：`https://ui.master.co/components/<名稱>`，例如 `/components/kanban`。
-- 本機：`pnpm --filter @karyl-chan/ui dev` 後打開 <http://localhost:5180/gallery.html>，可以看到 138 個元件
-  在 karyl 主題下的樣子。這一頁只載入本套件的 CSS 與 behavior。
+- 本機：`pnpm --filter @karyl-chan/ui dev` 後打開 <http://localhost:5190/gallery.html>，可以看到 138 個元件
+  的樣子。這一頁只載入本套件的 CSS 與 behavior；範例沒有寫到的寬度、底與內距由
+  `playground/gallery-stages.ts` 和 `gallery.css` 補上，可以照著看怎麼擺。
 - 每個元件的「合約」（contract）寫明它的 class、該放在哪個元素、靠哪些 ARIA 屬性切換狀態、可以調的 CSS 變數，
   以及最小的正確標記（`example`）。
+
+**寬度、底與內距由你的頁面給。**Master UI 的元件會撐滿所在的欄位，也不會替內容留白，直接把範例標記放進頁面會貼邊：
+
+- `sheet`、`well`、`tray` 只有材質，沒有內容的內距（`card`、`dialog`、`popover` 才有）。
+- `table`、`list`、`accordion` 沒有自己的底，要放進 `card` 或 `sheet`。`table` 的儲存格自帶左右內距，可以貼齊
+  `sheet` 的邊；`list`、`accordion`、`checklist`、`data-list` 只有上下內距，左右要由外層給。
+- `page`、`shell`、`auto-grid`、`bento`、`masonry` 只負責排列，裡面每一塊的底與內距自己加。
+- 並排的 `chip`、`badge`、`avatar`、`btn` 之間的間距用 `Cluster`；上下堆疊用 `Stack`。
 
 **狀態用原生屬性與 ARIA 表達，不用 class。**停用就寫 `disabled`；選中寫 `aria-selected` / `aria-current`；
 展開寫 `aria-expanded`；忙碌寫 `aria-busy="true"`。例如忙碌中的按鈕：
@@ -298,6 +307,20 @@ useBehavior(board, (root) => kanban(root, { arrange }));
 `--color-line-*`、`--color-brand`、`--color-info` / `success` / `warning` / `danger`、`--spacing-3xs`…`--spacing-5xl`、
 `--font-size-*`、`--font-family-sans` / `mono`。
 
+**單色介面。**Master UI 的主要按鈕、開關、勾選、進度條都是墨色，色相只用來表示狀態。品牌色 `--color-brand` 一個畫面只留給
+一個重點（`btn-brand`、`banner-brand`）；不要拿它當一般的強調色。
+
+**圓角。**自己畫的面板用 Master UI 的半徑與轉角形狀，才會和元件一致；裡面還有圓角時，外層是內層半徑加上內距：
+
+```css
+.my-panel {
+    border-radius: calc(var(--radius-surface) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+}
+```
+
+半徑有 `--radius-chip`、`--radius-control-sm`、`--radius-control`、`--radius-control-lg`、`--radius-surface`。
+
 **覆寫元件樣式。**Master UI 的規則都在 `@layer components.ui` 裡。你寫的規則只要不在 layer 裡（Vue 的
 `<style scoped>` 就是），或寫在 `@layer components` 裡，都會蓋過它，不需要 `:deep` 或加長選擇器。
 要調元件，優先用它合約裡列出的 CSS 變數（例如 `--dialog-radius`、`--table-sticky-top`），不要直接改它畫的
@@ -320,6 +343,6 @@ useBehavior(board, (root) => kanban(root, { arrange }));
 
 - `pnpm --filter @karyl-chan/ui build`：產生 `dist/ui.css` 與 `dist/base.css`（需要 Node 24）。建置時會檢查每個
   Master UI 合約裡的 class 都有對應規則，少一個就失敗。
-- `pnpm --filter @karyl-chan/ui dev`：playground（<http://localhost:5180>）與全元件 gallery（`/gallery.html`）。
+- `pnpm --filter @karyl-chan/ui dev`：playground（<http://localhost:5190>）與全元件 gallery（`/gallery.html`）。
   gallery 的主控台可以執行 `galleryReport()`，列出看起來沒有套到樣式的元件與 script 錯誤。
-- 主題在 `src/theme/karyl.css`；設計決策與遷移說明在 `docs/UI_ROLLOUT_PLAN.md`。
+- 本套件沒有自己的主題檔，不要在這裡覆寫 Master UI 的 token；設計決策與遷移說明在 `docs/UI_ROLLOUT_PLAN.md`。

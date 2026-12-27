@@ -261,7 +261,7 @@ function onSheetPick(index: number) {
             @click="sheetOpen = true"
         >
             <span class="karyl-select-value">{{ selectedIndex >= 0 ? selectedLabel : placeholder }}</span>
-            <ChevronDownIcon class="icon karyl-select-chevron" aria-hidden="true" />
+            <ChevronDownIcon class="icon" aria-hidden="true" />
         </button>
 
         <select
@@ -440,18 +440,36 @@ function onSheetPick(index: number) {
 }
 
 /*
- * The phone trigger: a button drawn as Master UI's select. Where the browser draws a select's chevron as
- * ::picker-icon a button has none, so it carries its own, and the background one is turned off.
+ * The phone trigger: a button drawn as Master UI's select. A button has no ::picker-icon, so it carries the
+ * chevron as an icon, at the size, weight, ink and place select.css gives a select's; the one select.css draws in
+ * the background where ::picker-icon is unsupported is left out.
  */
 .karyl-select-trigger {
+    --select-indicator: none;
+    --icon-size: .875rem;
+    --icon-stroke: 1.5;
+    --icon-color: var(--color-text-muted);
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--spacing-xs);
     width: 100%;
     padding-inline-end: calc(var(--select-padding-x) - .125rem);
-    background-image: none;
     text-align: start;
+}
+.karyl-select-trigger[hidden] {
+    display: none;
+}
+.karyl-select-trigger:disabled {
+    --icon-color: var(--color-text-disabled);
+}
+@media (forced-colors: active) {
+    .karyl-select-trigger {
+        --icon-color: FieldText;
+    }
+    .karyl-select-trigger:disabled {
+        --icon-color: GrayText;
+    }
 }
 .karyl-select-value {
     min-width: 0;
@@ -459,11 +477,8 @@ function onSheetPick(index: number) {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.karyl-select-chevron {
-    flex: none;
-    color: var(--color-text-muted);
-}
-.karyl-select-empty .karyl-select-value {
+/* A placeholder, in the ink of a field's. */
+.karyl-select-empty:not(:disabled) .karyl-select-value {
     color: var(--color-text-muted);
 }
 </style>
@@ -471,7 +486,8 @@ function onSheetPick(index: number) {
 <style>
 /*
  * The sheet: the field stays put over the list, which scrolls. The list stands in the body's padding, pulled out
- * by its inset and an option's padding so the options' words line up with the title and the field's edge.
+ * by its inset and an option's .5rem padding (listbox.css), so the options' words line up with the title and the
+ * field's edge.
  */
 .karyl-select-sheet .dialog-body {
     display: flex;
@@ -482,13 +498,5 @@ function onSheetPick(index: number) {
     flex: 1 1 auto;
     min-height: 0;
     margin-inline: calc(-1 * (var(--listbox-inset) + .5rem));
-}
-/*
- * Rows a hair apart, as Master UI's nav items are: the active row and the one under a finger or the pointer
- * stay two rows instead of one lit block. A margin, not a flex gap: a display here would outrank the layered
- * rules that hide an emptied group.
- */
-.karyl-select-sheet-list .listbox-option + .listbox-option {
-    margin-block-start: .125rem;
 }
 </style>

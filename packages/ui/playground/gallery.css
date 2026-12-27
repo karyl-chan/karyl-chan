@@ -1,0 +1,217 @@
+/* The gallery page and its stages. Nothing here restyles a component: see gallery-stages.ts. */
+
+#gallery {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row dense;
+    gap: var(--spacing-xl) var(--spacing-lg);
+    max-width: 75rem;
+    margin: 0 auto;
+    padding: var(--spacing-2xl) var(--spacing-lg);
+}
+.gl-head,
+.gl-wide {
+    grid-column: 1 / -1;
+}
+.gl-head {
+    display: grid;
+    gap: var(--spacing-2xs);
+}
+.gl-head p {
+    color: var(--color-text-muted);
+}
+
+/* Two stages side by side are as tall as each other, with the shorter example in the middle of its own. */
+.gl-item {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: var(--spacing-xs);
+    min-width: 0;
+}
+.gl-item > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--spacing-xs);
+}
+.gl-item > header h2 {
+    color: var(--color-text-strong);
+    font-size: var(--font-size-title);
+    font-weight: var(--font-weight-title, 500);
+}
+.gl-item > header p {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-meta);
+}
+.gl-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    justify-items: center;
+    min-width: 0;
+    min-height: 8rem;
+    padding: var(--spacing-xl) var(--spacing-lg);
+    overflow: auto;
+    border: 1px solid var(--color-line-divider);
+    border-radius: calc(var(--radius-surface) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+}
+
+/* The example's column. */
+.gl-example {
+    width: 22rem;
+    min-width: 0;
+    max-width: 100%;
+}
+.gl-example[data-size="fit"] { width: fit-content; }
+.gl-example[data-size="xs"] { width: 16rem; }
+.gl-example[data-size="md"] { width: 30rem; }
+.gl-example[data-size="lg"] { width: 44rem; }
+.gl-example[data-size="full"] { width: 100%; }
+
+/* What the example stands on. */
+.gl-rows {
+    padding: var(--spacing-2xs) var(--spacing-md);
+}
+.gl-flush {
+    overflow: clip;
+}
+.gl-pad,
+.gl-tile {
+    padding: var(--spacing-md);
+}
+.gl-frame {
+    display: flex;
+    flex-direction: column;
+    min-height: 10rem;
+    overflow: clip;
+    border-radius: calc(var(--radius-surface) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    background: var(--color-surface-base);
+    box-shadow: var(--shadow-flat);
+}
+/* A title and the line under it, as far apart in a region as in a tile. */
+:is(.gl-pane, .reveal) > :is(h1, h2, h3) + p {
+    margin-block-start: var(--spacing-2xs);
+}
+
+/* The content the examples leave bare: words without a class, loose parts, regions of a layout. */
+.gl-example :is(h1, h2, h3):not([class]),
+.gl-title {
+    color: var(--color-text-strong);
+    font-size: var(--font-size-title);
+    font-weight: var(--font-weight-title, 500);
+}
+/* A picture without a class keeps its shape as it shrinks, and takes the corner of a surface. */
+.gl-example img:not([class]) {
+    height: auto;
+    border-radius: calc(var(--radius-control-lg) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+}
+.gl-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-xs);
+}
+.gl-stack,
+.gl-tile {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-2xs);
+}
+[data-contract="code"] .gl-stack {
+    gap: var(--spacing-sm);
+}
+.gl-label {
+    color: var(--color-text-strong);
+    font-size: var(--font-size-control);
+}
+.gl-well {
+    margin-block-start: var(--spacing-2xs);
+    padding: var(--spacing-sm);
+}
+.gl-pane {
+    padding: var(--spacing-md);
+}
+.gl-bar {
+    padding: var(--spacing-sm) var(--spacing-md);
+}
+.gl-bar:not(:last-child) {
+    border-block-end: 1px solid var(--color-line-divider);
+}
+.gl-bar:last-child {
+    border-block-start: 1px solid var(--color-line-divider);
+}
+.gl-sidebar {
+    padding: var(--spacing-sm);
+    border-inline-end: 1px solid var(--color-line-divider);
+}
+/* Clear of the scroll buttons over the slide's sides. */
+.gl-slide {
+    padding: var(--spacing-xl) 3.5rem;
+}
+.gl-swipe {
+    padding: var(--spacing-md);
+}
+.gl-sources {
+    /* The width of the number, which hangs before the words. */
+    padding-inline-start: .875rem;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-secondary);
+}
+
+/* Sizes a caller sets, on Master UI's own properties where it has one. */
+[data-contract="device"] .device { --device-width: 8rem; }
+[data-contract="shell"] .shell { --shell-room: 14rem; --shell-sidebar: 13rem; }
+[data-contract="page"] .page { min-height: 16rem; }
+[data-contract="page"] main { flex: 1; }
+[data-contract="texture"] .texture { height: 6rem; }
+[data-contract="scroll-area"] .scroll-area { height: 5.5rem; }
+[data-contract="splitter"] .splitter { flex: 1; }
+[data-contract="shell"] .shell-toggle { margin-block-end: var(--spacing-sm); }
+[data-contract="kbd"] .kbd + .kbd { margin-inline-start: .125rem; }
+/* The handle has room of its own around its dots. */
+[data-contract="sortable"] .gl-rows { padding-inline-start: calc(var(--spacing-md) - .5rem); }
+/* At the foot of its window, whose corners would not cut the blur behind the bar. */
+[data-contract="tabbar"] .tabbar {
+    margin-block-start: auto;
+    border-end-start-radius: inherit;
+    border-end-end-radius: inherit;
+    corner-shape: inherit;
+}
+[data-contract="busy"] .busy { padding-block: var(--spacing-md); }
+[data-contract="kanban"] .gl-example { width: 36rem; }
+[data-contract="uptime"] .uptime { width: 1.75rem; }
+[data-contract="keypad"] .gl-example { width: 17rem; }
+[data-contract="waveform"] .gl-example { width: 4rem; }
+[data-contract="auto-grid"] .auto-grid { --auto-grid-min: 18rem; }
+[data-contract="masonry"] .masonry { --masonry-min: 18rem; }
+[data-contract="gradient"] .gradient-css { white-space: pre-wrap; }
+/* The count is the last line of the sheet, not a row: it needs the room under it that a row has. */
+[data-contract="checklist"] .gl-rows { padding-block-end: var(--spacing-sm); }
+
+/* Shorter than its sheets, so it scrolls and they pile up inside it. */
+[data-contract="sticky-stack"] .gl-stage { height: 17rem; }
+[data-contract="sticky-stack"] .sticky-stack { --sticky-stack-top: 0px; }
+
+/* The pointer is placed from the example's corner, under the words; the caret's name stands above them. */
+[data-contract="presence"] .gl-example { position: relative; min-height: 5rem; margin-block-start: 1rem; }
+
+/* These stand at the edge of the window; here their stage is the window. */
+[data-contract="toast"] .gl-stage,
+[data-contract="skip"] .gl-frame {
+    contain: layout;
+}
+
+@media (width < 60rem) {
+    #gallery {
+        grid-template-columns: minmax(0, 1fr);
+        padding: var(--spacing-lg) var(--spacing-md);
+    }
+    .gl-stage {
+        padding: var(--spacing-lg) var(--spacing-md);
+    }
+    /* The stage's padding is the gutter here. */
+    [data-contract="breakout"] .breakout { --breakout-gutter: 0px; }
+}

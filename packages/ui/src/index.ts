@@ -1,9 +1,9 @@
 // @karyl-chan/ui — shared Vue UI for the karyl-chan bot frontend and plugin webuis, built on Master UI's
-// native markup and CSS (https://github.com/master-co/ui), in Master UI's colours with tighter corners.
+// native markup, CSS and default theme (https://github.com/master-co/ui).
 //
 // The styles are plain CSS, precompiled at build time; import them once near the app root, in this order:
 //   import "@karyl-chan/ui/base.css"; // Master CSS preset base (reset, typography)
-//   import "@karyl-chan/ui/ui.css";   // every Master UI component and layout + karyl's theme
+//   import "@karyl-chan/ui/ui.css";   // Master UI's theme and every component and layout
 // Consumers do not need Master CSS themselves. Any page may also write any Master UI component's markup directly
 // (`btn btn-primary`, `badge`, `switch`, `kanban` …); the ones that need a script take it from
 // `@karyl-chan/ui/behaviors`, attached with `useBehavior`. See README.md.
