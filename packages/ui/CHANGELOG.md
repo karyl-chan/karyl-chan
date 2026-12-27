@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/karyl-chan/karyl-chan/compare/ui-v0.8.0...ui-v0.9.0) (2026-12-27)
+
+
+### Features
+
+* **ui:** update Master UI to 2.6 and adapt the components ([d051c96](https://github.com/karyl-chan/karyl-chan/commit/d051c96c3827ae7d4785ddd7c0c32e6261292af0))
+
 ## [0.8.0](https://github.com/karyl-chan/karyl-chan/compare/ui-v0.7.0...ui-v0.8.0) (2026-12-27)
 
 
