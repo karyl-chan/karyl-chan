@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.8.0](https://github.com/karyl-chan/karyl-chan/compare/ui-v0.7.0...ui-v0.8.0) (2026-12-27)
+
+
+### Features
+
+* **ui:** add an #append slot to the fields and notes to select options ([294ecef](https://github.com/karyl-chan/karyl-chan/commit/294ecefde76ed5a9ccd2626ba2f2e6b7a41b0ca6))
+* **ui:** keep AppTabs as tabs on a phone ([315a96c](https://github.com/karyl-chan/karyl-chan/commit/315a96cb2ccd27e69dc0fa95fb20fa0e8e2934a2))
+* **ui:** phone tabs, field #append slot, option notes and AppModal reopen fix (ADP [#20](https://github.com/karyl-chan/karyl-chan/issues/20)) ([b1a20ed](https://github.com/karyl-chan/karyl-chan/commit/b1a20edf87a359b9f4bf8ea30b92769c6b4ab9c7))
+
+
+### Bug Fixes
+
+* **ui:** keep AppModal open when it is shown again right after closing ([91c79ff](https://github.com/karyl-chan/karyl-chan/commit/91c79ff346334347960f175bed76ac52fd2ba53c))
+
 ## [0.7.0](https://github.com/karyl-chan/karyl-chan/compare/ui-v0.6.0...ui-v0.7.0) (2026-12-27)
 
 
