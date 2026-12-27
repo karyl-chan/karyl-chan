@@ -120,6 +120,37 @@ describe("scopePluginSetCookie", () => {
     expect(scope(`a=${"x".repeat(4096)}`)).toBeNull();
   });
 
+  // The 4096-byte limit is on `name=value` as the browser stores it, i.e.
+  // after the `kcp.<key>.` prefix is added.
+  it("keeps a name=value of exactly 4096 bytes and drops 4097", () => {
+    const prefix = `kcp.${KEY}.`;
+    const valueOf = (bytes: number) => "x".repeat(bytes - prefix.length - "a=".length);
+    const kept = scope(`a=${valueOf(4096)}`);
+    expect(kept).not.toBeNull();
+    expect(Buffer.byteLength(kept!.split(";")[0])).toBe(4096);
+    expect(kept!.startsWith(`${prefix}a=x`)).toBe(true);
+    expect(scope(`a=${valueOf(4097)}`)).toBeNull();
+  });
+
+  // A plugin deletes its own cookie the usual way; the deletion must reach
+  // the browser under the same scoped name and Path as the cookie it set.
+  it("forwards Max-Age=0 and a past Expires, scoped, so a plugin can delete its cookie", () => {
+    expect(scope("sid=; Path=/; Max-Age=0")).toBe(
+      "kcp.cookie-plugin.sid=; Path=/plugin/cookie-plugin/; Max-Age=0; HttpOnly; SameSite=Lax",
+    );
+    expect(scope("sid=; Max-Age=-1")).toBe(
+      "kcp.cookie-plugin.sid=; Path=/plugin/cookie-plugin/; Max-Age=-1; HttpOnly; SameSite=Lax",
+    );
+    expect(scope("sid=gone; Path=/x; Expires=Thu, 01 Jan 1970 00:00:00 GMT")).toBe(
+      "kcp.cookie-plugin.sid=gone; Path=/plugin/cookie-plugin/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax",
+    );
+    expect(
+      scopePluginSetCookies(["sid=; Max-Age=0"], KEY, { active: true, secure: true, now: NOW }),
+    ).toEqual([
+      "kcp.cookie-plugin.sid=; Path=/plugin/cookie-plugin/; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
+    ]);
+  });
+
   it("keeps at most 20 per response and drops all without a Cookie Session", () => {
     const many = Array.from({ length: 25 }, (_, i) => `c${i}=1`);
     expect(scopePluginSetCookies(many, KEY, { active: true, secure: false })).toHaveLength(20);
