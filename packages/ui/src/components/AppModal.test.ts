@@ -111,6 +111,27 @@ describe('AppModal', () => {
         expect(dialog.open).toBe(true);
     });
 
+    it('stays open when it is shown again before the `close` event of its last closing arrives', async () => {
+        const w = track(mount(AppModal, { attachTo: document.body, props: { visible: true, title: 'T' } }));
+        await nextTick();
+        const [dialog] = dialogs();
+        // A browser fires `close` in a later task; the stub fires it at once.
+        dialog.close = () => {
+            dialog.removeAttribute('open');
+            setTimeout(() => dialog.dispatchEvent(new Event('close')));
+        };
+        await w.setProps({ visible: false });
+        await nextTick();
+        expect(dialog.open).toBe(false);
+        await w.setProps({ visible: true });
+        await nextTick();
+        expect(dialog.open).toBe(true);
+
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(w.emitted('close')).toBeUndefined();
+        expect(dialog.open).toBe(true);
+    });
+
     it('labels the dialog by title, else by ariaLabel, and localizes the close button', async () => {
         const titled = track(mount(AppModal, {
             attachTo: document.body,

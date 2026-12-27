@@ -140,9 +140,13 @@ function onCancel(event: Event) {
     if (props.closeOnEscape) emit('close');
 }
 
-/** Something else closed the dialog (a form with method="dialog"): report it, and reopen if still visible. */
+/**
+ * Something else closed the dialog (a form with method="dialog"): report it, and reopen if still visible.
+ * `close` arrives a task after the dialog closed. When it finds the dialog open, it belongs to a close from
+ * `sync` that the caller has since taken back by showing the modal again, and there is nothing to report.
+ */
 function onClose() {
-    if (props.visible) {
+    if (props.visible && !root.value?.open) {
         emit('close');
         nextTick(sync);
     }

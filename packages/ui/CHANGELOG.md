@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.7.0](https://github.com/karyl-chan/karyl-chan/compare/ui-v0.6.0...ui-v0.7.0) (2026-12-27)
+
+
+### Features
+
+* **ui:** use Master UI's own theme and design language ([ce779c0](https://github.com/karyl-chan/karyl-chan/commit/ce779c0e4ba847f83bd0e4ef3d1c9dfaef41f532))
+* **ui:** use Master UI's own theme and lay out the gallery (ADP [#19](https://github.com/karyl-chan/karyl-chan/issues/19)) ([ba7bdf2](https://github.com/karyl-chan/karyl-chan/commit/ba7bdf2dff4ea1dcb63161754753ef8c9f1bb09c))
+
+
+### Bug Fixes
+
+* **deps:** bump vite to 6.4.6 for CVE-2026-140097 ([47c3888](https://github.com/karyl-chan/karyl-chan/commit/47c3888eb4d4c181f0b710c88d47274fa849380a))
+* **deps:** bump vite to 6.4.6 for CVE-2026-140097 ([f89ec1b](https://github.com/karyl-chan/karyl-chan/commit/f89ec1b5701c468fe4d52e50839a91ab8cc91161))
+
 ## [0.6.0](https://github.com/karyl-chan/karyl-chan/compare/ui-v0.5.0...ui-v0.6.0) (2026-12-08)
 
 

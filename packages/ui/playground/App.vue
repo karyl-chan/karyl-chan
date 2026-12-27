@@ -39,6 +39,14 @@ const fruits: SelectOption<string>[] = [
     { value: 'banana', label: 'Banana' },
     { value: 'cherry', label: 'Cherry', disabled: true }
 ];
+const outcome = ref('ready');
+const outcomes: SelectOption<string>[] = [
+    { value: 'ready', label: 'Mark ready', note: '(suggested)' },
+    { value: 'hold', label: 'Put on hold' },
+    { value: 'split', label: 'Split the ticket', note: '(needs two repos)' },
+    { value: 'drop', label: 'Drop', note: '(owner only)', disabled: true }
+];
+const pullRequest = ref('');
 const channels: SelectOption<number>[] = [
     { value: 1, label: 'general', group: 'Text' },
     { value: 2, label: 'random', group: 'Text' },
@@ -50,6 +58,7 @@ const channels: SelectOption<number>[] = [
 const tab = ref('general');
 const sub = ref('profile');
 const pillTab = ref('day');
+const longTab = ref('integrations');
 const tabs: TabDef[] = [
     { key: 'general', label: 'General' },
     { key: 'behaviors', label: 'Behaviors' },
@@ -61,6 +70,8 @@ const subTabs: TabDef[] = [
     { key: 'security', label: 'Security' },
     { key: 'sessions', label: 'Sessions' }
 ];
+const longTabs: TabDef[] = ['Overview', 'Members', 'Permissions', 'Moderation', 'Integrations', 'Webhooks', 'Audit log', 'Billing']
+    .map((label) => ({ key: label.toLowerCase(), label }));
 const pillTabs: TabDef[] = [
     { key: 'day', label: 'Day' },
     { key: 'week', label: 'Week' },
@@ -144,6 +155,17 @@ async function askDelete() {
                 <AppSelectField v-model="fruit" :options="fruits" label="Native select" hint="Shown on your profile." />
                 <AppSelectField v-model="fruit" :options="fruits" label="Select with error" error="Pick another fruit." />
                 <AppSelectField v-model="channel" :options="channels" label="Filterable" placeholder="Pick a channel" filter />
+                <AppSelectField v-model="outcome" :options="outcomes" label="Options with notes" />
+                <AppSelectField v-model="outcome" :options="outcomes" label="Notes, filterable" filter />
+                <AppTextField v-model="pullRequest" label="With a button" placeholder="#12" hint="A URL or a number in this repository.">
+                    <template #append><button type="button" class="btn">Link</button></template>
+                </AppTextField>
+                <AppTextArea v-model="notes" label="Growing, with a button" :rows="1" :max-rows="6">
+                    <template #append><button type="button" class="btn btn-primary">Send</button></template>
+                </AppTextArea>
+                <AppSelectField v-model="fruit" :options="fruits" label="Select with a button" error="Pick another fruit.">
+                    <template #append><button type="button" class="btn">Apply</button></template>
+                </AppSelectField>
             </div>
         </section>
 
@@ -157,6 +179,9 @@ async function askDelete() {
             </AppTabs>
             <AppTabs v-model="pillTab" :tabs="pillTabs" variant="pill">
                 <p>Range: {{ pillTab }}</p>
+            </AppTabs>
+            <AppTabs v-model="longTab" :tabs="longTabs" label="Server settings">
+                <p>More tabs than a phone is wide: {{ longTab }}</p>
             </AppTabs>
         </section>
 

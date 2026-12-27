@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref } from 'vue';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createRouter, createMemoryHistory } from 'vue-router';
@@ -7,6 +7,7 @@ import AppTabsRouted from './AppTabsRouted.vue';
 import { nextTabKey, rovingTabKey } from './tab-keyboard';
 import type { TabDef } from './tab-types';
 import { take } from '../test-dom';
+import { phone } from '../test-phone';
 
 const TABS: TabDef[] = [
     { key: 'a', label: 'Alpha' },
@@ -19,6 +20,7 @@ const wrappers: VueWrapper[] = [];
 afterEach(() => {
     wrappers.splice(0).forEach((w) => w.unmount());
     document.body.innerHTML = '';
+    vi.restoreAllMocks();
 });
 
 function press(el: Element, key: string) {
@@ -113,6 +115,58 @@ describe('AppTabs', () => {
         press(d, 'Home');
         await nextTick();
         expect(vm.tab).toBe('a');
+    });
+});
+
+describe('AppTabs on a phone', () => {
+    const SUB: TabDef[] = [{ key: 'x', label: 'Profile' }, { key: 'y', label: 'Security' }];
+
+    function mountPhone(props: Record<string, unknown> = {}) {
+        phone();
+        const w = mount(AppTabs, {
+            attachTo: document.body,
+            props: { tabs: TABS, modelValue: 'a', label: 'Settings', ...props },
+            slots: { default: () => h('p', 'panel') }
+        });
+        wrappers.push(w);
+        return w;
+    }
+
+    it('keeps both levels as tabs, the sidebar column as a row', async () => {
+        const w = mountPhone({ subTabs: SUB, subModelValue: 'x', subLayout: 'sidebar', subLabel: 'Account' });
+        await nextTick();
+        expect(w.find('select, .karyl-select-trigger').exists()).toBe(false);
+        const [primary, sub] = take(w.findAll('[role="tablist"]'), 2);
+        expect(primary.attributes('aria-label')).toBe('Settings');
+        expect(sub.attributes('aria-label')).toBe('Account');
+        expect(sub.attributes('aria-orientation')).toBeUndefined();
+        expect(sub.classes()).toEqual(['tabs', 'tabs-sm']);
+        expect(w.find('[role="tabpanel"]').attributes('aria-labelledby')).toBe(sub.find('[role="tab"]').attributes('id'));
+
+        press(sub.find('[role="tab"]').element, 'ArrowRight');
+        expect(w.emitted('update:subModelValue')).toEqual([['y']]);
+    });
+
+    it('scrolls the row, and only as far as needed, to the selected tab', async () => {
+        const w = mountPhone();
+        await nextTick();
+        const row = w.find<HTMLElement>('.karyl-tabs-primary').element;
+        row.style.scrollPaddingInlineStart = '24px';
+        const box = (left: number, right: number) => () => ({ left, right }) as DOMRect;
+        row.getBoundingClientRect = box(0, 300);
+        const [a, , c, d] = take(row.querySelectorAll<HTMLElement>('[role="tab"]'), 4);
+        a.getBoundingClientRect = box(-40, 20);
+        c.getBoundingClientRect = box(100, 180);
+        d.getBoundingClientRect = box(280, 340);
+
+        await w.setProps({ modelValue: 'c' });
+        expect(row.scrollLeft).toBe(0);
+        await w.setProps({ modelValue: 'd' });
+        // Its end, clear of the faded edge.
+        expect(row.scrollLeft).toBe(340 - (300 - 24));
+        row.scrollLeft = 100;
+        await w.setProps({ modelValue: 'a' });
+        expect(row.scrollLeft).toBe(100 - 40 - 24);
     });
 });
 
