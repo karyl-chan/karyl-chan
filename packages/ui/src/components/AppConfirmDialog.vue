@@ -4,10 +4,12 @@
  *
  * The message is the dialog's description, and the actions sit in the footer with the confirming one
  * last: `btn btn-primary`, or `btn btn-primary btn-danger` for a destructive one. While `loading` the
- * confirming button is busy (`aria-busy`, Master UI draws the spinner) and the dialog cannot be dismissed.
+ * confirming button is busy (`aria-busy`, a spinner beside its label): it keeps its face and the focus but
+ * confirms nothing more, and the dialog cannot be dismissed.
  *
  * Labels are props with English defaults; this component does not depend on vue-i18n.
  */
+import AlertCircleIcon from '@master/icons-vue/native/16/soft/alert-circle';
 import AppModal from './AppModal.vue';
 import Stack from './Stack.vue';
 
@@ -57,8 +59,9 @@ const emit = defineEmits<{
     >
         <template v-if="progress || error" #default>
             <Stack gap="sm">
-                <p v-if="progress" class="confirm-progress">{{ progress }}</p>
+                <p v-if="progress" class="dialog-description confirm-progress">{{ progress }}</p>
                 <div v-if="error" class="alert alert-danger" role="alert">
+                    <AlertCircleIcon class="icon alert-icon" aria-hidden="true" />
                     <div class="alert-body">
                         <p class="alert-description">{{ error }}</p>
                     </div>
@@ -73,9 +76,9 @@ const emit = defineEmits<{
                 type="button"
                 :class="['btn', 'btn-primary', { 'btn-danger': confirmVariant === 'danger' }]"
                 :aria-busy="loading || undefined"
-                :disabled="loading"
-                @click="emit('confirm')"
+                @click="loading || emit('confirm')"
             >
+                <span v-if="loading" class="spinner spinner-inline" aria-hidden="true"></span>
                 {{ loading ? loadingLabel : confirmLabel }}
             </button>
         </template>
@@ -83,10 +86,8 @@ const emit = defineEmits<{
 </template>
 
 <style scoped>
+/* The count changes in place: figures of one width keep the line still. */
 .confirm-progress {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-secondary);
     font-variant-numeric: tabular-nums;
 }
 </style>

@@ -15,8 +15,9 @@ import ChevronDownIcon from '@master/icons-vue/native/16/soft/chevron-down';
  * - The default slot is the `accordion-content`; `#footer` is a `card-footer` of actions under it. Both mount
  *   when the row opens and unmount once it has closed.
  *
- * karyl's own parts: the controlled `expanded` state, an accent stripe on the start edge (`accentBar`, by tone or
- * a CSS colour) to mark a source or a kind, and `disabled`, which strikes the title through in muted ink.
+ * karyl's own parts: the controlled `expanded` state, an accent bar inside the start edge (`accentBar`, by tone, or
+ * `accentBarColor`) to mark a source or a kind, and `disabled`, which strikes the title through in muted ink. The
+ * item is what is off: the row still opens and its controls still work, so the card keeps its face.
  */
 export type AccentBarTone = 'neutral' | 'accent' | 'success' | 'warn' | 'danger';
 
@@ -25,9 +26,9 @@ const props = withDefaults(defineProps<{
     expanded?: boolean;
     /** Strike-through, muted title. */
     disabled?: boolean;
-    /** Accent stripe on the start edge, by tone. */
+    /** Accent bar inside the start edge, by tone; `accent` is a firm tint of ink. */
     accentBar?: AccentBarTone | null;
-    /** A CSS colour for the stripe; overrides the tone. */
+    /** A CSS colour for the bar, such as a `--color-category-*-mark`; overrides the tone. */
     accentBarColor?: string;
 }>(), {
     expanded: false,
@@ -44,7 +45,7 @@ const emit = defineEmits<{
 
 const BAR: Record<AccentBarTone, string> = {
     neutral: 'var(--color-line-mark)',
-    accent: 'var(--color-brand)',
+    accent: 'color-mix(in oklab, var(--color-surface-inverse) 62%, transparent)',
     success: 'var(--color-success)',
     warn: 'var(--color-warning)',
     danger: 'var(--color-danger)'
@@ -123,11 +124,11 @@ const style = computed(() => ({
                 <div class="accordion-content karyl-item-card-content">
                     <template v-if="mounted">
                         <slot />
-                        <footer v-if="$slots.footer" class="card-footer">
-                            <slot name="footer" />
-                        </footer>
                     </template>
                 </div>
+                <footer v-if="mounted && $slots.footer" class="card-footer karyl-item-card-footer">
+                    <slot name="footer" />
+                </footer>
             </details>
         </div>
         <div v-if="$slots.leading" ref="leading" class="karyl-item-card-leading">
@@ -142,24 +143,66 @@ const style = computed(() => ({
 <style scoped>
 /*
  * The card holds one accordion row: the row's own padding gives it its height, so the card keeps only its
- * inline padding.
+ * inline padding. --karyl-item-card-line and --karyl-item-card-padding-y are the first line of an
+ * accordion-trigger and the padding around it, as accordion.css sets them, for what stands beside the summary.
  */
 .karyl-item-card {
-    --karyl-item-card-row: 3rem;
+    --karyl-item-card-line: calc(var(--accordion-font-size, var(--font-size-body)) * 1.4);
+    --karyl-item-card-padding-y: var(--accordion-padding-y, max(.75rem, calc((3rem - var(--karyl-item-card-line)) / 2)));
     padding-block: 0;
 }
 
-/* The stripe: a bar inside the start edge, clipped by the card's corners. */
-.karyl-item-card-bar {
-    overflow: clip;
-}
+/*
+ * The bar: drawn as a schedule event's is (schedule.css), 3px wide with round ends, `accent` in the same tint,
+ * standing inside the start edge so it stays straight past the card's corners. It is as far in as the card's media, and runs along the
+ * title of a closed row and down the panel of an open one.
+ */
 .karyl-item-card-bar::before {
     content: '';
     position: absolute;
-    inset-block: 0;
-    inset-inline-start: 0;
+    inset-block: var(--karyl-item-card-padding-y);
+    inset-inline-start: var(--card-media-inset);
     width: 3px;
+    border-radius: 999px;
+    corner-shape: round;
     background: var(--karyl-item-card-bar);
+    pointer-events: none;
+}
+
+/*
+ * The summary reaches the card's block edges, so a ring of its own would cross the card's contour. The ring stands
+ * around the row at the card's full width instead: the whole of a closed card, the head of an open one. It takes no
+ * pointer, so the controls keep theirs.
+ */
+.karyl-item-card-trigger {
+    position: relative;
+}
+.karyl-item-card-trigger:focus-visible {
+    outline: none;
+}
+.karyl-item-card-trigger:focus-visible::after {
+    content: '';
+    position: absolute;
+    inset: 0 calc(-1 * var(--card-padding));
+    border-radius: calc(var(--card-radius) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    pointer-events: none;
+}
+/* Over an open panel the ring ends at the row's edge, its width and offset inside, clear of the panel's first line. */
+[open] > .karyl-item-card-trigger:focus-visible::after {
+    inset-block-end: 4px;
+}
+
+@media (forced-colors: active) {
+    .karyl-item-card-bar::before {
+        forced-color-adjust: none;
+        background: CanvasText;
+    }
+    .karyl-item-card-trigger:focus-visible::after {
+        outline-color: Highlight;
+    }
 }
 
 /* The summary starts after the leading controls; a gap of its own width stands in for the trailing ones. */
@@ -184,29 +227,30 @@ const style = computed(() => ({
     display: flex;
     align-items: center;
     gap: var(--spacing-xs);
-    height: var(--karyl-item-card-row);
+    height: calc(var(--karyl-item-card-line) + var(--karyl-item-card-padding-y) * 2);
 }
 .karyl-item-card-leading {
     inset-inline-start: var(--card-padding);
     color: var(--color-text-muted);
 }
-/* Before the chevron: the summary's gap and the chevron's 1rem. */
+/* Before the chevron: 2rem is its 1rem and the summary's gap, the room accordion-content leaves under it too. */
 .karyl-item-card-trailing {
     inset-inline-end: calc(var(--card-padding) + 2rem);
 }
 
-/* The panel's parts stand apart; the actions reach the card's end, past the panel's text measure. */
+/* The panel's parts stand apart; the actions under it stand in from the card's corner alike on both sides. */
 .karyl-item-card-content {
     display: flex;
     flex-direction: column;
     gap: var(--spacing-md);
 }
-.karyl-item-card-content > .card-footer {
-    margin-inline-end: -2rem;
+.karyl-item-card-footer {
+    padding-block-end: var(--card-padding);
 }
 
+/* Struck in its own muted ink, as a done step's title is in checklist.css. */
 .karyl-item-card-disabled .karyl-item-card-title {
-    color: var(--color-text-disabled);
+    color: var(--color-text-muted);
     text-decoration: line-through;
 }
 </style>

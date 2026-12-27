@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
  * UserCard — a profile card on Master UI's `card`: the banner as `card-media`, the avatar over its lower edge,
- * the name as `card-title` (with a `badge` for bots), the nickname and `@username` as `card-description`s.
+ * the name as `card-title` (with a `badge` as `card-action` for bots), the nickname and `@username` as `card-description`s.
  *
  * Pure presentation: the caller passes resolved values, no store / router / api.
  *
  * karyl's own parts: Discord's animated avatar and banner (both `always` by default, since the card is opened
  * on purpose; override with `avatarAnimate` / `bannerAnimate`), the accent colour standing in for a missing
- * banner, and a `loading` state drawn with `skeleton`s.
+ * banner (without either, the banner is `card-media`'s neutral chip tone), and a `loading` state drawn with `skeleton`s.
  *
  * Slots:
  * - `#facts`: rows under the name (a `<dl>`, or anything), in the `card-body`.
@@ -30,7 +30,7 @@ const props = withDefaults(defineProps<{
     bannerUrl?: string | null;
     /** Discord accent colour (24-bit integer), for a card without a banner. */
     accentColor?: number | null;
-    /** Shows a `BOT` badge beside the name. */
+    /** Shows a `BOT` badge at the end of the name's line. */
     isBot?: boolean;
     /** Text of the bot badge. */
     botLabel?: string;
@@ -61,18 +61,14 @@ defineSlots<{
     default?: (props: Record<string, never>) => unknown;
 }>();
 
-const bannerStyle = computed(() => {
-    if (props.loading) return undefined;
-    if (props.bannerUrl) {
-        const animated = props.bannerAnimate === 'always' && isAnimatedBanner(props.bannerUrl);
-        const url = animated ? animatedAvatarUrl(props.bannerUrl) : props.bannerUrl;
-        return { backgroundImage: `url(${JSON.stringify(url)})` };
-    }
-    if (typeof props.accentColor === 'number') {
-        return { backgroundColor: `#${props.accentColor.toString(16).padStart(6, '0')}` };
-    }
-    return { backgroundColor: 'var(--color-brand)' };
+const bannerSrc = computed(() => {
+    if (props.loading || !props.bannerUrl) return null;
+    const animated = props.bannerAnimate === 'always' && isAnimatedBanner(props.bannerUrl);
+    return animated ? animatedAvatarUrl(props.bannerUrl) : props.bannerUrl;
 });
+const bannerColor = computed(() => (!props.loading && typeof props.accentColor === 'number'
+    ? { backgroundColor: `#${props.accentColor.toString(16).padStart(6, '0')}` }
+    : undefined));
 
 const showNicknameLine = computed(
     () =>
@@ -85,35 +81,38 @@ const showNicknameLine = computed(
 
 <template>
     <article class="card karyl-user-card" :aria-busy="loading ? 'true' : undefined">
-        <div :class="['card-media', 'karyl-user-card-banner', { skeleton: loading }]" :style="bannerStyle"></div>
+        <img v-if="bannerSrc" class="card-media karyl-user-card-banner" :src="bannerSrc" alt="" draggable="false" />
+        <div v-else :class="['card-media', 'karyl-user-card-banner', { skeleton: loading }]" :style="bannerColor"></div>
 
         <UserAvatar
             class="karyl-user-card-avatar"
             :src="avatarUrl"
             :name="name"
-            :size="72"
+            :size="56"
             :animate="avatarAnimate"
         />
 
         <template v-if="loading">
-            <div class="card-header">
-                <span class="skeleton skeleton-text karyl-user-card-sk-name"></span>
-                <span class="skeleton skeleton-text karyl-user-card-sk-tag"></span>
+            <div class="card-header" aria-hidden="true">
+                <span class="card-title skeleton skeleton-text karyl-user-card-sk-name"></span>
+                <span class="card-description skeleton skeleton-text karyl-user-card-sk-tag"></span>
             </div>
-            <div class="card-body">
+            <div class="card-body" aria-hidden="true">
                 <span class="skeleton skeleton-text karyl-user-card-sk-facts"></span>
             </div>
         </template>
 
         <template v-else>
-            <p v-if="error" class="alert alert-danger" role="alert">{{ error }}</p>
+            <div v-if="error" class="alert alert-danger" role="alert">
+                <div class="alert-body">
+                    <p class="alert-description">{{ error }}</p>
+                </div>
+            </div>
 
             <header class="card-header">
-                <h3 class="card-title karyl-user-card-title">
-                    <span class="karyl-user-card-name">{{ name }}</span>
-                    <span v-if="isBot" class="badge badge-sm badge-ink">{{ botLabel }}</span>
-                </h3>
-                <p v-if="showNicknameLine" class="card-description karyl-user-card-nickname">{{ nickname }}</p>
+                <h3 class="card-title">{{ name }}</h3>
+                <span v-if="isBot" class="badge card-action">{{ botLabel }}</span>
+                <p v-if="showNicknameLine" class="card-description">{{ nickname }}</p>
                 <p v-if="username" class="card-description">
                     @{{ username }}<template v-if="discriminator">#{{ discriminator }}</template>
                 </p>
@@ -121,9 +120,10 @@ const showNicknameLine = computed(
 
             <div v-if="$slots.facts || $slots.default" class="card-body karyl-user-card-body">
                 <slot name="facts" />
-                <div v-if="$slots.default" class="karyl-user-card-extra">
-                    <slot />
-                </div>
+                <template v-if="$slots.default">
+                    <hr class="divider" />
+                    <div><slot /></div>
+                </template>
             </div>
 
             <footer v-if="$slots.actions" class="card-footer">
@@ -134,8 +134,9 @@ const showNicknameLine = computed(
 </template>
 
 <style scoped>
+/* A column as wide as Master UI's panel, which is also what a popover's padding leaves inside it. */
 .karyl-user-card {
-    width: 300px;
+    width: 20rem;
     max-width: 100%;
 }
 @media (max-width: 768px) {
@@ -145,50 +146,31 @@ const showNicknameLine = computed(
 }
 
 /*
- * The banner: card-media at a 3 : 1 strip, the picture covering it. While loading it is a skeleton, whose band of
- * light needs its own size and position to travel.
+ * The banner: card-media in the shape of Discord's banner pictures (600 x 240). While loading it is a skeleton,
+ * which sets a corner of its own: here card-media's, the card's less the inset.
  */
 .karyl-user-card-banner {
-    aspect-ratio: 3 / 1;
-}
-.karyl-user-card-banner:not(.skeleton) {
-    background-position: center;
-    background-size: cover;
+    --skeleton-radius: calc(var(--card-radius) - var(--card-media-inset) / var(--corner-scale));
+    aspect-ratio: 5 / 2;
 }
 
 /*
- * The avatar sits over the banner's lower edge, ringed in the card's surface and backed by it: the avatar's own
- * chip tone is translucent, and a picture with transparent parts would show the banner through.
+ * The avatar sits half over the banner's lower edge (past the card's 1rem gap), cut out by the ring an
+ * avatar-group draws. It is backed by the card's surface: the avatar's own chip tone is translucent, and a picture
+ * with transparent parts would show the banner through.
  */
 .karyl-user-card-avatar {
-    margin-block-start: calc(-36px - 1rem);
+    margin-block-start: calc(var(--avatar-size) / -2 - 1rem);
     background:
         linear-gradient(var(--color-surface-chip), var(--color-surface-chip)),
-        var(--surface-color, var(--color-surface-raised));
-    box-shadow: 0 0 0 4px var(--surface-color, var(--color-surface-raised));
-}
-
-.karyl-user-card-title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--spacing-2xs);
-}
-.karyl-user-card-name {
-    overflow-wrap: anywhere;
-}
-.karyl-user-card-nickname {
-    color: var(--color-text-body);
+        var(--surface-color);
+    box-shadow: 0 0 0 2px var(--avatar-ring, var(--surface-color));
 }
 
 .karyl-user-card-body {
     display: flex;
     flex-direction: column;
     gap: var(--spacing-sm);
-}
-.karyl-user-card-extra {
-    padding-block-start: var(--spacing-sm);
-    border-block-start: 1px solid var(--color-line-divider);
 }
 
 .karyl-user-card-sk-name { width: 55%; }

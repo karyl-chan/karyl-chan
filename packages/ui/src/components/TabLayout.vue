@@ -13,7 +13,7 @@ import { onTablistKeydown, rovingTabKey } from './tab-keyboard';
  *   `variant="pill"`.
  * - Sub-tabs: `tabs tabs-sm` under the primary row, or a vertical `tabs` column beside the panel with
  *   `subLayout="sidebar"`.
- * - Phone-sized viewport: each level becomes a native select.
+ * - Phone-sized viewport: each level becomes an AppSelectField.
  *
  * Tabs are buttons, or links when the owner passes `linkComponent` + `linkTo` (AppTabsRouted passes
  * RouterLink, so this file never imports vue-router). Keyboard: one Tab stop per tablist, arrows / Home / End
@@ -99,6 +99,9 @@ function itemAttrs(level: 'primary' | 'sub', item: Rendered) {
         id: tabId(level, item.index),
         role: 'tab',
         'aria-selected': item.selected,
+        // RouterLink marks every link to the current path as the page, whatever its query, and Master UI draws that
+        // as selected.
+        'aria-current': undefined,
         'aria-controls': panelId,
         tabindex: item.roving ? 0 : -1,
         'data-tab-key': item.tab.key
@@ -107,7 +110,7 @@ function itemAttrs(level: 'primary' | 'sub', item: Rendered) {
 </script>
 
 <template>
-    <!-- Phone: each level is a native select. -->
+    <!-- Phone: each level is a select field. -->
     <div v-if="isMobile" class="karyl-tabs karyl-tabs-mobile">
         <AppSelectField
             :model-value="modelValue"

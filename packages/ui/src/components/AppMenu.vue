@@ -3,7 +3,7 @@ import { computed, ref, watchEffect } from 'vue';
 import { menu as menuBehavior } from '@master/ui/behaviors/menu.js';
 import { useBreakpoint } from '../composables/use-breakpoint';
 import { useAnchoredPopover, useTriggerAria, useTriggerPress } from '../composables/use-anchored-popover';
-import type { Placement } from '../lib/anchor';
+import { placementClasses, type Placement } from '../lib/anchor';
 import AppModal from './AppModal.vue';
 
 /**
@@ -91,7 +91,7 @@ function onItemClick(event: MouseEvent) {
             v-if="!isMobile"
             ref="menuEl"
             popover="auto"
-            class="menu"
+            :class="['menu', placementClasses('menu', placement)]"
             role="menu"
             v-bind="$attrs"
             @toggle="onToggle"
@@ -120,18 +120,17 @@ function onItemClick(event: MouseEvent) {
 }
 
 /*
- * In a sheet the items stand in a column in the menu's own type and inset (a `menu` is drawn only as a popover),
- * pulled out by the inset and an item's padding so their words line up with the sheet's title.
+ * Master UI shows a `menu` only as a popover, so the sheet's list repeats what its items read from it (menu.css):
+ * the inset, the rows' corner and the type. It is pulled out by the inset and an item's inline padding (.5rem), so
+ * the words line up with the sheet's title.
  */
 .karyl-menu-sheet {
     --menu-inset: 4px;
-    display: flex;
-    flex-direction: column;
-    /* Rows a hair apart, as in the select's sheet, so a pressed row and a focused one stay two rows. */
-    gap: .125rem;
+    --menu-item-radius: var(--radius-control-sm);
     margin-inline: calc(-1 * (var(--menu-inset) + .5rem));
     padding: var(--menu-inset);
     color: var(--color-text-strong);
     font: 400 var(--font-size-control)/1.2 var(--font-family-sans);
+    font-feature-settings: inherit;
 }
 </style>

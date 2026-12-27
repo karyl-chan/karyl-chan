@@ -35,7 +35,7 @@ const props = withDefaults(defineProps<{
     closeLabel?: string;
     closeOnBackdrop?: boolean;
     closeOnEscape?: boolean;
-    /** Width of the centred dialog. The sheet on a phone is as wide as the screen. */
+    /** Width of the centred dialog. The sheet on a phone spans the screen, up to 28rem. */
     size?: 'sm' | 'md' | 'lg';
 }>(), {
     title: '',

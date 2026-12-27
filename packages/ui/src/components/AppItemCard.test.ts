@@ -71,9 +71,11 @@ describe('AppItemCard', () => {
         expect(w.find('.pg-body').exists()).toBe(false);
     });
 
-    it('draws the accent stripe from a tone or a colour, and strikes a disabled title', () => {
+    it('draws the accent bar from a tone or a colour, and strikes a disabled title', () => {
         const w = render({ accentBar: 'danger', disabled: true });
         expect(w.classes()).toEqual(expect.arrayContaining(['karyl-item-card-bar', 'karyl-item-card-disabled']));
         expect((w.element as HTMLElement).style.getPropertyValue('--karyl-item-card-bar')).toBe('var(--color-danger)');
+        const data = render({ accentBar: 'accent', accentBarColor: 'rebeccapurple' });
+        expect((data.element as HTMLElement).style.getPropertyValue('--karyl-item-card-bar')).toBe('rebeccapurple');
     });
 });

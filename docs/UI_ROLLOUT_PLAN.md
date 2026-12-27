@@ -6,8 +6,8 @@
 
 ## 原則
 
-1. **外觀沿用 Master UI。** 表面與灰階配色、框線、陰影、字級、間距、動效全部用 Master UI 的 token 與數值；
-   只有品牌色與狀態色換回 karyl 的色值，圓角整體縮小（見「配色與圓角」）。
+1. **外觀就是 Master UI。** 配色、圓角、框線、陰影、字級、間距、動效全部用 Master UI 的 token 與數值，
+   不另外定義（見「配色與設計語言」）。
 2. **同類型元件以 Master UI 為準。** 按鈕、欄位、對話框、選單等的設計、框線、padding、margin
    一律照 Master UI 的樣式表，不另寫一份。
 3. **包裝 Master UI 的原生元素與 CSS，不包裝它的 Vue 元件。** Master UI 的
@@ -24,7 +24,7 @@
 
 | 項目 | 舊 | 新 |
 | --- | --- | --- |
-| 樣式 | `tokens.css`、`reset.css`、`use-drawer.css`、`use-popover.css`（原始碼直接發布） | `ui.css`：建置時由 Master CSS 編譯器產生的純 CSS，含 Master UI 主題（karyl 品牌與狀態色、圓角縮小）與選定元件的樣式表；`base.css`：Master CSS preset 的 base 層 |
+| 樣式 | `tokens.css`、`reset.css`、`use-drawer.css`、`use-popover.css`（原始碼直接發布） | `ui.css`：建置時由 Master CSS 編譯器產生的純 CSS，含 Master UI 的預設主題與全部元件、layout 的樣式表；`base.css`：Master CSS preset 的 base 層 |
 | 使用端設定 | 匯入四份 CSS | 匯入 `@karyl-chan/ui/base.css` 與 `@karyl-chan/ui/ui.css`；不需要安裝或設定 Master CSS。使用指南：`packages/ui/README.md` |
 | 圖示 | `@iconify/vue`（`material-symbols:*`，線上 API） | `@master/icons-vue`（內建於打包結果，離線可用） |
 | 定位 | `@popperjs/core` | 原生 `popover` + CSS anchor positioning |
@@ -46,27 +46,19 @@ Master UI 的原始樣式表要靠 Master CSS 編譯器處理（`@theme`、`@mix
 - Master UI 的規則都在 `@layer components.ui`。使用端寫在 `@layer components` 或不在任何 layer 的規則都會蓋過它，不需要 `:deep` 或加長選擇器。
 - `@master/ui` 以確切版本釘選；升級時檢查 playground 的外觀。
 
-## 配色與圓角
+## 配色與設計語言
 
-淺色沿用 Master UI 預設的 Moonstone；深色的面板、線條、文字墨色改用 Discord 深色主題的色值
-（設定面板的 `#1a1a1e` / `#202024`、欄位 `#1c1c20`、選中列 `#2e2e33`、較淡的分隔線，彈窗與 drawer 用 `#242428`
-與頁面分層）。焦點、陰影與其餘 token 沿用 Master UI。高彩度的醒目色換回 karyl 舊 `tokens.css` 的值：
+全部用 Master UI 的預設主題（淺色 Moonstone、深色 Obsidian），本套件沒有自己的主題檔，也不覆寫任何 token：
+配色、圓角（`--radius-*`、`--corner-scale`、`--corner-shape`）、陰影、字級、動效都是 Master UI 的值，升級 `@master/ui`
+就跟著更新。`ui.css` 在主題之外只補頁面的底色、文字色與字級（Master UI 把這部分留給頁面）、`data-theme` 對應的
+`color-scheme`，以及 `.sr-only`。
 
-| Master UI token | karyl 值 |
-| --- | --- |
-| `--color-brand` / `-brand-ink` / `-brand-text` | Discord blurple `#5865f2` / 白 / `#4338ca`（深色 `#a5b4fc`） |
-| `--color-info` / `-success` / `-warning` / `-danger` | 舊 `--link` / success / warn / `--danger` 色系 |
-
-圓角整體縮小：每個元件的圓角都是「半徑 × `--corner-scale`」，外框的半徑又是「內容半徑 + 內距 ÷ scale」，
-所以只把 `--corner-scale` 乘上 0.4（圓角 1 → 0.4，支援 `corner-shape: squircle` 的瀏覽器 1.6 → 0.64），
-所有元件就一起變小，巢狀的圓角仍然對齊。膠囊形（`999px`）不受影響。要再調只改這一個係數。
-彈窗與 drawer 例外：以 Master UI 公開的 `--dialog-radius` 放大到 `2rem`（乘上係數後約 12px 圓角、20px squircle），
-讓浮在頁面上的面板圓一點。
-
-Master UI 原本是單色介面：主要按鈕、開關、勾選、進度條都用墨色（`--color-surface-inverse`）。karyl 照 Discord
-改成品牌色：`btn-primary` 套用 Master UI 給 `btn-brand` 的同一套 tone 配方（`--control-tone`）並以 `--color-brand`
-上色；開啟的 `switch`、勾選的 `checkbox` / `radio`、`progress` / `progress-ring` 填品牌色，上面的勾、點與開關的
-圓鈕用白色（`--color-brand-ink`）。停用（或忙碌中）的主要按鈕是半透明的品牌色（`opacity: .5`，同 Discord）；`btn-primary btn-danger` 不變，forced colors 仍用系統色。
+- Master UI 是單色介面：主要按鈕、開啟的開關、勾選、進度條用墨色（`--color-surface-inverse`），色相只用來表示狀態
+  （`info` / `success` / `warning` / `danger`）。
+- 品牌色（`--color-brand`，Master UI 的 indigo）一個畫面只留給一個重點，要用時寫 `btn-brand`、`banner-brand` 等 class。
+- 本套件的元件自己畫的部分一律用 token，圓角寫成 `calc(var(--radius-*) * var(--corner-scale))` 並帶
+  `corner-shape: var(--corner-shape)`，巢狀圓角是內層半徑加內距，與 Master UI 相同。
+- Discord 給的顏色（橫幅、accent colour）是資料，不屬於主題，照原樣顯示。
 
 深淺色切換沿用 `data-theme="light|dark"` 與 `useColorScheme()`。
 
@@ -97,9 +89,9 @@ Master UI 原本是單色介面：主要按鈕、開關、勾選、進度條都�
 | `AppTextField` / `AppTextArea` | `field` + `input` | `v-model` 修飾子、label / hint / error 的 ID 連結（hint、error 不再包在 `<label>` 內） |
 | `AppTabs` / `AppTabsRouted` | `tabs`（primary）、`segmented`（pill）、直向 `tabs`（sidebar 子分頁）；手機改 `AppSelectField`，跟著開底部 sheet | 兩層分頁、鍵盤操作、`AppTabsRouted` 的 URL 同步 |
 | `AppToast` + `useToastStore` | `toast-region` + `toast` + `toast` 行為 | store API、常駐通知只能按鈕關閉；新通知把 region 重新推到 top layer 頂端，蓋在 modal 之上，Esc 由行為轉交給下面的 modal |
-| `AppItemCard` | `card card-flat` 裡放一列 `accordion`（`<details>` + `accordion-trigger` + `accordion-chevron` + `accordion-content`），依 Master UI「accordion 沒有底，放進 card」的指引；`leading` / `trailing` 疊在同一列、但在 summary 之外，按它們不會展開 | 左側色條、受控展開、`leading` / `title` / `trailing` / `footer`（`card-footer`）slot、內容展開時才掛載 |
+| `AppItemCard` | `card card-flat` 裡放一列 `accordion`（`<details>` + `accordion-trigger` + `accordion-chevron` + `accordion-content`），依 Master UI「accordion 沒有底，放進 card」的指引；`leading` / `trailing` 疊在同一列、但在 summary 之外，按它們不會展開 | 起始邊內側的色條（照 `schedule` 事件的畫法，`accent` 是墨色淡調）、受控展開、`leading` / `title` / `trailing` / `footer`（`card-footer`）slot、內容展開時才掛載 |
 | `UserAvatar` / `UserCard` / `UserItem` | `avatar` / `card` / `list-row` | Discord 動態頭像與橫幅的切換 |
-| `UnreadPill` | `badge badge-sm badge-pill badge-ink`，底色換成 danger | 99+ 上限 |
+| `UnreadPill` | `badge badge-sm badge-pill badge-ink`（計數不是狀態，不用色相） | 99+ 上限 |
 | `Draggable` | 無樣式 | 拖曳與邊界吸附 |
 
 ### Composables
@@ -135,14 +127,15 @@ Master UI 需要 `light-dark()`、`oklch()`、`@layer`、CSS 巢狀、`:has()`�
 
 - 匯入改成 `@karyl-chan/ui/base.css` + `@karyl-chan/ui/ui.css`，刪掉舊的四份 CSS。
 - 舊 token（`--bg-surface`、`--text-muted`、`--border`、`--accent`、`--radius-*`、`--space-*` …）全部移除，改用 Master UI 的 token。
-- 淺色的表面、灰階與文字色換成 Master UI 預設，深色換成 Discord 深色主題的面板色；品牌色（blurple）與狀態色維持 karyl 的色值。
+- 配色與圓角全部是 Master UI 的預設值（0.6.0 的 blurple 品牌色、Discord 深色面板、縮小的圓角都不再有）：主要按鈕、開關、
+  勾選、進度條是墨色，`--color-brand` 是 Master UI 的 indigo。寫死 `#5865f2` 或自己算圓角的地方要改用 token。
 - 直接改 ui 內部 class 的地方會失效：plugin-radio 的 `.app-btn--loading`、`.app-item-card__chevron`；
   bot 的 `:deep(.app-toggle)`、`:deep(.app-badge)`、`.mono :deep(input)`；aktest 的 `.closest(".app-popover-content")`。
 - `AppModal` 的 `width`、`padding` props 移除，改用 `size` 與 Master UI 的 dialog 版面。
 - 舊 drawer 的 `drawerPlacement`（top / left / right）不再提供，手機一律是底部 sheet；下游目前沒有用到。
 - `AppItemCard` 的 `#title` 在 `<summary>` 裡，只放文字；按鈕、開關要放 `#trailing`。
 - `icon` props（AppButton、AppBadge、AppMenuItem）隨元件移除；圖示改用 `@master/icons-vue`，加上 `class="icon"`。
-- AppButton 的 `loading` 改成 `<button class="btn" aria-busy="true">` 並在按鈕裡放 `<span class="spinner spinner-inline" aria-hidden="true"></span>`：Master UI 的 `aria-busy` 只讓按鈕停止回應，不會自己畫 spinner。karyl 讓忙碌中的按鈕畫成同類按鈕的停用樣式（一般按鈕是平的凹槽、停用墨色；主要按鈕是半透明品牌色；spinner 跟著文字色），直到工作結束；它仍可聚焦，游標維持 `progress`。
+- AppButton 的 `loading` 改成 `<button class="btn" aria-busy="true">` 並在按鈕裡放 `<span class="spinner spinner-inline" aria-hidden="true"></span>`：Master UI 的 `aria-busy` 只讓按鈕停止回應，不會自己畫 spinner。忙碌中的按鈕維持原本的外觀，仍可聚焦，游標是 `progress`。
 - `AppTextField` 的 `muted`、`fullWidth` props 移除；`class` / `style` 落在外層 `field`，其餘屬性落在 `input`。
 - `AppTabs` 新增 `variant`（`underline` 預設、`pill`）與 `label` / `subLabel`（tablist 的無障礙名稱）。
 - `UserCard` / `UserItem` 的 BOT 標籤可用 `botLabel` 換字；`UserItem` 的 `active` 以 `aria-current` 表示，

@@ -176,6 +176,10 @@ async function askDelete() {
                         <button type="button" class="btn btn-danger" @click="askDelete">Delete</button>
                     </template>
                 </AppItemCard>
+                <AppItemCard accent-bar="neutral">
+                    <template #title>Neutral bar</template>
+                    <p>Body.</p>
+                </AppItemCard>
                 <AppItemCard v-model:expanded="expanded2" accent-bar="warn" disabled>
                     <template #title>Disabled behavior with a long title that should end in an ellipsis on narrow screens</template>
                     <p>Hidden body.</p>
@@ -222,13 +226,15 @@ async function askDelete() {
             <h2>Users</h2>
             <div class="pg-users">
                 <Stack gap="2xs" class="pg-list">
-                    <UserItem name="Karyl" subtitle="karyl#0001" is-bot interactive active>
-                        <template #trailing><UnreadPill :count="3" /></template>
-                    </UserItem>
-                    <UserItem name="Pecorine" subtitle="Hungry again" interactive>
-                        <template #trailing><UnreadPill :count="150" /></template>
-                    </UserItem>
-                    <UserItem name="Kokkoro" subtitle="Disabled row" interactive disabled />
+                    <div class="list list-interactive">
+                        <UserItem name="Karyl" subtitle="karyl#0001" is-bot interactive active>
+                            <template #trailing><UnreadPill :count="3" /></template>
+                        </UserItem>
+                        <UserItem name="Pecorine" subtitle="Hungry again" interactive>
+                            <template #trailing><UnreadPill :count="150" /></template>
+                        </UserItem>
+                        <UserItem name="Kokkoro" subtitle="Disabled row" interactive disabled />
+                    </div>
                     <UserItem name="Static row" subtitle="Not interactive" />
                 </Stack>
                 <UserCard name="Karyl" nickname="Karyl-chan" username="karyl" is-bot :accent-color="0x5865f2">
@@ -239,6 +245,7 @@ async function askDelete() {
                         <button type="button" class="btn btn-primary">Send DM</button>
                     </template>
                 </UserCard>
+                <UserCard name="Pecorine" username="pecorine" error="Profile is out of date." />
                 <UserCard name="Loading" loading />
                 <Cluster gap="xs" align="center">
                     <UserAvatar name="Ame" :size="24" />
@@ -290,11 +297,12 @@ async function askDelete() {
 .pg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--spacing-md); align-items: start; }
 .pg-grip { cursor: grab; letter-spacing: -2px; }
 .pg-inline { display: inline-flex; align-items: center; gap: var(--spacing-xs); }
-.pg-pop { padding: var(--spacing-sm); max-width: 16rem; margin: 0; }
+.pg-pop { max-width: 16rem; margin: 0; }
 .pg-point {
     padding: var(--spacing-lg);
     border: 1px dashed var(--color-line-strong);
-    border-radius: var(--radius-control);
+    border-radius: calc(var(--radius-control) * var(--corner-scale));
+    corner-shape: var(--corner-shape);
     color: var(--color-text-muted);
     text-align: center;
 }

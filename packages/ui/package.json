@@ -1,7 +1,7 @@
 {
   "name": "@karyl-chan/ui",
   "version": "0.6.0",
-  "description": "karyl-chan's shared Vue UI for the bot frontend and plugin webuis, built on Master UI's native elements and stylesheets with karyl's colors.",
+  "description": "karyl-chan's shared Vue UI for the bot frontend and plugin webuis, built on Master UI's native elements, stylesheets and theme.",
   "type": "module",
   "license": "MIT",
   "repository": {

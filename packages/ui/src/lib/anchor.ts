@@ -3,9 +3,9 @@
  *
  * Master UI's `popover` and `menu` stylesheets place themselves with CSS anchor positioning (the theme's
  * `--anchored` recipe): `position-area` against the element's default anchor, read through
- * `--anchored-block` / `--anchored-inline`. These helpers name the anchor and turn a placement into those
- * two properties. A point with no element (a virtual element) is placed at its coordinates instead, the way
- * Master UI's context menu is.
+ * `--anchored-block` / `--anchored-inline`. These helpers name the anchor and turn a placement into Master UI's
+ * modifier classes, or into those two properties where it has no class. A point with no element (a virtual
+ * element) is placed at its coordinates instead, the way Master UI's context menu is.
  */
 
 /** A rectangle-only stand-in for an element: anchors a popover to a point, a text range or a canvas spot. */
@@ -37,23 +37,41 @@ export function isElement(value: unknown): value is HTMLElement {
   return typeof HTMLElement !== 'undefined' && value instanceof HTMLElement;
 }
 
+type Side = 'top' | 'bottom' | 'left' | 'right';
+/** Which edge of the anchor the popover lines up with; centred on it without one. */
+type Align = 'start' | 'end' | undefined;
+
+function parts(placement: Placement): [Side, Align] {
+  return placement.split('-') as [Side, Align];
+}
+
 /**
- * The `--anchored-block` / `--anchored-inline` pair (and the margin that keeps the gap on the right axis)
- * for a placement. The start/end half says which edge of the anchor the popover lines up with.
+ * Master UI's modifiers for a placement above or below: `popover-top`, `popover-end`, `popover-center`,
+ * `menu-top`, `menu-end`. They also set the side margins and the corner the popover grows from. Opening below,
+ * lined up with the start edge, is the default and has no class.
+ */
+export function placementClasses(surface: 'popover' | 'menu', placement: Placement): string[] {
+  const [side, align] = parts(placement);
+  const classes: string[] = [];
+  if (side !== 'top' && side !== 'bottom') return classes;
+  if (side === 'top') classes.push(`${surface}-top`);
+  if (align === 'end') classes.push(`${surface}-end`);
+  if (!align && surface === 'popover') classes.push('popover-center');
+  return classes;
+}
+
+/**
+ * The `--anchored` properties for a placement no class covers: beside the anchor (with the recipe's own gap,
+ * `--anchored-gap` or 6px, turned to that axis), and a menu centred on it. `span-all` centres, as in
+ * `popover-center`.
  */
 export function placementStyle(placement: Placement): Record<string, string> {
-  const [side, align] = placement.split('-') as [string, 'start' | 'end' | undefined];
-  const gap = 'var(--anchored-gap, 6px)';
-  if (side === 'top' || side === 'bottom') {
-    return {
-      '--anchored-block': side === 'top' ? 'block-start' : 'block-end',
-      '--anchored-inline': align === 'start' ? 'span-inline-end' : align === 'end' ? 'span-inline-start' : 'center',
-    };
-  }
+  const [side, align] = parts(placement);
+  if (side === 'top' || side === 'bottom') return align ? {} : { '--anchored-inline': 'span-all' };
   return {
-    '--anchored-block': align === 'start' ? 'span-block-end' : align === 'end' ? 'span-block-start' : 'center',
+    '--anchored-block': align === 'start' ? 'span-block-end' : align === 'end' ? 'span-block-start' : 'span-all',
     '--anchored-inline': side === 'left' ? 'inline-start' : 'inline-end',
-    margin: `0 ${gap}`,
+    margin: '0 var(--anchored-gap, 6px)',
   };
 }
 
@@ -64,6 +82,7 @@ export function pointStyle(anchor: VirtualElement): Record<string, string> {
     inset: `${Math.round(rect.bottom)}px auto auto ${Math.round(rect.left)}px`,
     margin: '0',
     'position-area': 'none',
+    'transform-origin': 'top left',
   };
 }
 
@@ -87,14 +106,19 @@ export function anchorTo(element: HTMLElement, popover: HTMLElement): () => void
   };
 }
 
-/** Keep a point-placed popover inside the viewport once it has a size. */
-export function keepInViewport(popover: HTMLElement): void {
-  const rect = popover.getBoundingClientRect();
-  if (!rect.width && !rect.height) return;
+/**
+ * Keep a popover placed at `anchor` inside the viewport once it has a size. Its layout size, not its drawn one: it
+ * is still growing from Master UI's opening scale.
+ */
+export function keepInViewport(popover: HTMLElement, anchor: VirtualElement): void {
+  const { offsetWidth: width, offsetHeight: height } = popover;
+  if (!width && !height) return;
+  const rect = anchor.getBoundingClientRect();
+  // The half rem a Master UI popover keeps clear of the viewport's sides (popover.css).
   const margin = 8;
-  const left = Math.max(margin, Math.min(rect.left, window.innerWidth - rect.width - margin));
-  const top = rect.bottom > window.innerHeight - margin
-    ? Math.max(margin, rect.top - rect.height)
-    : rect.top;
+  const left = Math.max(margin, Math.min(rect.left, window.innerWidth - width - margin));
+  const top = rect.bottom + height > window.innerHeight - margin
+    ? Math.max(margin, rect.top - height)
+    : rect.bottom;
   popover.style.setProperty('inset', `${Math.round(top)}px auto auto ${Math.round(left)}px`);
 }
