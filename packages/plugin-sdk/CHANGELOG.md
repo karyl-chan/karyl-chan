@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.3.0](https://github.com/karyl-chan/karyl-chan/compare/plugin-sdk-v1.2.0...plugin-sdk-v1.3.0) (2026-12-29)
+
+
+### Features
+
+* **bot:** plugins can declare a cookie session an admin grants ([4f64ac9](https://github.com/karyl-chan/karyl-chan/commit/4f64ac9842b4044198c41000439709167e1670e0))
+* **plugin-sdk:** accept login.access in karyl-service.json ([2beca2f](https://github.com/karyl-chan/karyl-chan/commit/2beca2f3ce80ddee408ae71da54855a0872dd463))
+* **plugin-sdk:** createServiceLogin and the karyl-service.json schema ([a4ad47a](https://github.com/karyl-chan/karyl-chan/commit/a4ad47a37afae88858c164deb4e2e6cc4d0a19f5)), closes [#290](https://github.com/karyl-chan/karyl-chan/issues/290)
+* provisioning channel, plugin cookie session, service login and shared DNS lookup (ADP Work [#8](https://github.com/karyl-chan/karyl-chan/issues/8)) ([61cc420](https://github.com/karyl-chan/karyl-chan/commit/61cc420f170c7bbfcc96fbf8e5953b89c86e759f))
+
+
+### Bug Fixes
+
+* make build and tests pass on Windows runners (ADP [#13](https://github.com/karyl-chan/karyl-chan/issues/13)) ([7b2831e](https://github.com/karyl-chan/karyl-chan/commit/7b2831e7e5646c4c947f79a14892c2c2a495efe8))
+* plugin template login behind the bot proxy, onReady JSON bodies and SDK publish wait (ADP [#21](https://github.com/karyl-chan/karyl-chan/issues/21), [#22](https://github.com/karyl-chan/karyl-chan/issues/22), [#23](https://github.com/karyl-chan/karyl-chan/issues/23)) ([073ee1a](https://github.com/karyl-chan/karyl-chan/commit/073ee1aac84c88262b18d20baebae160f980102b))
+* **plugin-sdk:** give onReady routes parsed JSON bodies ([92b9bd7](https://github.com/karyl-chan/karyl-chan/commit/92b9bd7f0e19bca01757ff4ac2aa6df1987e8a27))
+
 ## [1.2.0](https://github.com/karyl-chan/karyl-chan/compare/plugin-sdk-v1.1.0...plugin-sdk-v1.2.0) (2026-11-13)
 
 

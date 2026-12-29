@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.3.0](https://github.com/karyl-chan/karyl-chan/compare/create-karyl-plugin-v1.2.0...create-karyl-plugin-v1.3.0) (2026-12-29)
+
+
+### Features
+
+* **create-karyl-plugin:** scaffold services that follow the service contract ([0da6c3c](https://github.com/karyl-chan/karyl-chan/commit/0da6c3c234fe98c666a1bf07b9eeab0a0f1633ac)), closes [#290](https://github.com/karyl-chan/karyl-chan/issues/290)
+* provisioning channel, plugin cookie session, service login and shared DNS lookup (ADP Work [#8](https://github.com/karyl-chan/karyl-chan/issues/8)) ([61cc420](https://github.com/karyl-chan/karyl-chan/commit/61cc420f170c7bbfcc96fbf8e5953b89c86e759f))
+
+
+### Bug Fixes
+
+* **create-karyl-plugin:** make the template's login work behind the bot proxy ([7224f39](https://github.com/karyl-chan/karyl-chan/commit/7224f393a5385c408272ebf1ce3a14ff76b39e01))
+* plugin template login behind the bot proxy, onReady JSON bodies and SDK publish wait (ADP [#21](https://github.com/karyl-chan/karyl-chan/issues/21), [#22](https://github.com/karyl-chan/karyl-chan/issues/22), [#23](https://github.com/karyl-chan/karyl-chan/issues/23)) ([073ee1a](https://github.com/karyl-chan/karyl-chan/commit/073ee1aac84c88262b18d20baebae160f980102b))
+
 ## [1.2.0](https://github.com/karyl-chan/karyl-chan/compare/create-karyl-plugin-v1.1.0...create-karyl-plugin-v1.2.0) (2026-11-13)
 
 
