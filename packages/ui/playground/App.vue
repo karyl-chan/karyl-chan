@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import {
     AppErrorNotice,
+    AppHelpTip,
     AppItemCard,
     AppMenu,
     AppModal,
@@ -240,7 +241,7 @@ async function askDelete() {
         </section>
 
         <section class="pg-section">
-            <h2>Overlays</h2>
+            <h2>Overlays <AppHelpTip label="Overlays">Each overlay is anchored to its trigger on a wide screen and becomes a bottom sheet on a phone.</AppHelpTip></h2>
             <Cluster gap="xs">
                 <button type="button" class="btn" @click="modalOpen = true">Open modal</button>
                 <button type="button" class="btn" @click="askDelete">Confirm</button>

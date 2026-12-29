@@ -33,6 +33,7 @@ karyl-chan 的 bot 前端與各 plugin webui 共用的 Vue UI。外觀與元件�
 | 彈窗、表單對話框 | `AppModal` | `<dialog class="dialog">` |
 | 確認「要不要做」 | `useConfirm()` 的 `await confirm({...})`；需要載入中、錯誤訊息時用 `AppConfirmDialog` | 自己組 dialog + 兩個按鈕 |
 | 點按鈕出現的浮層（分享、小表單、篩選） | `AppPopover`（`#trigger` slot） | `<div popover class="popover">` |
+| 標題旁「這是怎麼運作的」說明 | `AppHelpTip`（`label` + 內文 slot） | 自己組 `AppPopover` + `?` 按鈕 |
 | 在指標位置出現的浮層（右鍵選單、選取文字後的工具列） | `AppPopover` + `referenceEl`（用 `createVirtualElementFromEvent(event)` 建立） | 自己算座標的 `position: fixed` 浮層 |
 | 一個按鈕後面的幾個動作 | `AppMenu`，項目寫 `<button class="menu-item" role="menuitem">` | `<div popover class="menu">` |
 | 從清單選一個值（可搜尋也是） | `AppSelectField`（`filter` 開啟搜尋） | `combobox` / `listbox` 標記、自製下拉 |
@@ -115,6 +116,7 @@ async function remove() {
 | `AppModal` | 受控彈窗（`visible` + `@close`）；手機自動改成可下滑關閉的底部 sheet |
 | `useConfirm` / `AppConfirmDialog` | `await confirm({...})` 回傳 `true` / `false`；不需要在根部放任何元件 |
 | `AppPopover` / `AppMenu` | 錨定在觸發元素上的浮層與選單；手機改底部 sheet |
+| `AppHelpTip` | 標題旁的圓形 `?` 按鈕，點開是「這是怎麼運作的」說明（內文放 slot）；`label` 是說明的對象，用於按鈕的無障礙名稱（預設 `Help: <label>`，換語言用 `buttonLabel`）與手機 sheet 的標題 |
 | `AppSelectField` | 下拉欄位（原生 select；`filter` 時可搜尋），支援 `label`、`hint`、`error`、`hideLabel`；選項的 `note` 是接在標籤後面的次要標註，不列入搜尋 |
 | `AppTextField` / `AppTextArea` | 文字欄位，label、hint、error 都有無障礙關聯 |
 | `AppTabs` / `AppTabsRouted` | 兩層分頁；手機放不下時橫向捲動，選中的分頁會保持在畫面內；`AppTabsRouted` 會同步到網址 |
