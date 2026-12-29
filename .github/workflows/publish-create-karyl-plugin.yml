@@ -30,6 +30,9 @@ jobs:
   publish:
     name: Publish to npm
     runs-on: ubuntu-latest
+    # Must stay above the SDK wait below (20 min) plus install, tests and
+    # publish, so the wait step reports its own timeout message first.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -51,21 +54,33 @@ jobs:
 
       # Linked release tags are dispatched independently. Do not expose an
       # initializer that emits an SDK range the registry cannot resolve yet.
+      # The SDK publish runs in parallel and npm can take several minutes to
+      # show a new version (1.2.0 was missed by ~2 min with a 5 min wait), so
+      # wait up to 20 minutes.
       - name: Wait for matching plugin SDK on npm
         shell: bash
+        timeout-minutes: 25
+        env:
+          WAIT_ATTEMPTS: 120
+          WAIT_INTERVAL_SECONDS: 10
         run: |
           sdk_version=$(node -p "require('./packages/plugin-sdk/package.json').version")
-          for attempt in {1..30}; do
-            published=$(npm view "@karyl-chan/plugin-sdk@${sdk_version}" version \
-              --registry=https://registry.npmjs.org 2>/dev/null || true)
+          for attempt in $(seq 1 "$WAIT_ATTEMPTS"); do
+            published=$(npm view "@karyl-chan/plugin-sdk@${sdk_version}" version               --registry=https://registry.npmjs.org 2>/dev/null || true)
             if [ "$published" = "$sdk_version" ]; then
               echo "@karyl-chan/plugin-sdk@${sdk_version} is public"
               exit 0
             fi
-            echo "Waiting for @karyl-chan/plugin-sdk@${sdk_version} (${attempt}/30)"
-            sleep 10
+            echo "Waiting for @karyl-chan/plugin-sdk@${sdk_version} (${attempt}/${WAIT_ATTEMPTS})"
+            sleep "$WAIT_INTERVAL_SECONDS"
           done
-          echo "Timed out waiting for @karyl-chan/plugin-sdk@${sdk_version}" >&2
+          {
+            echo "Timed out after $((WAIT_ATTEMPTS * WAIT_INTERVAL_SECONDS / 60)) minutes waiting for @karyl-chan/plugin-sdk@${sdk_version} on npm."
+            echo "Nothing was published. Once 'npm view @karyl-chan/plugin-sdk@${sdk_version} version' prints ${sdk_version}"
+            echo "(check that the 'Publish plugin-sdk' workflow succeeded), re-run this workflow run"
+            echo "(Actions > this run > Re-run all jobs). It is safe to re-run: no version of create-karyl-plugin was published."
+          } >&2
+          echo "::error title=Plugin SDK not on npm yet::@karyl-chan/plugin-sdk@${sdk_version} did not appear on npm in time. Re-run this workflow once it is public."
           exit 1
 
       # Normal releases have no token in their environment. npm exchanges the

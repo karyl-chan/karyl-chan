@@ -248,6 +248,17 @@ test("release and CI automation continuously cover the initializer", async () =>
   assert.match(publishWorkflow, /--provenance/);
   assert.match(publishWorkflow, /npm view "@karyl-chan\/plugin-sdk@\$\{sdk_version\}"/);
   assert.match(publishWorkflow, /bootstrap:\s*[\s\S]*default: false/);
+  // The SDK wait must allow at least 15 minutes and fit inside the job timeout.
+  const waitAttempts = Number(publishWorkflow.match(/WAIT_ATTEMPTS: (\d+)/)?.[1]);
+  const waitInterval = Number(
+    publishWorkflow.match(/WAIT_INTERVAL_SECONDS: (\d+)/)?.[1],
+  );
+  const jobTimeout = Number(
+    publishWorkflow.match(/^    timeout-minutes: (\d+)/m)?.[1],
+  );
+  assert.ok(waitAttempts * waitInterval >= 15 * 60);
+  assert.ok(jobTimeout * 60 > waitAttempts * waitInterval);
+  assert.match(publishWorkflow, /re-run this workflow/i);
   assert.match(publishWorkflow, /if: \$\{\{ !inputs\.bootstrap \}\}/);
   assert.match(publishWorkflow, /if: \$\{\{ inputs\.bootstrap \}\}/);
   assert.match(publishWorkflow, /secrets\.NPM_BOOTSTRAP_TOKEN/);
