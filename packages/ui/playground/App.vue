@@ -299,6 +299,13 @@ async function askDelete() {
                         <UserItem name="Kokkoro" subtitle="Disabled row" interactive disabled />
                     </div>
                     <UserItem name="Static row" subtitle="Not interactive" />
+                    <AppMenu aria-label="Account">
+                        <template #trigger>
+                            <UserItem as="trigger" name="Pecorine" subtitle="Account menu" aria-label="Account menu" />
+                        </template>
+                        <button type="button" class="menu-item" role="menuitem">Profile</button>
+                        <button type="button" class="menu-item menu-item-danger" role="menuitem">Sign out</button>
+                    </AppMenu>
                 </Stack>
                 <UserCard name="Karyl" nickname="Karyl-chan" username="karyl" is-bot :accent-color="0x5865f2">
                     <template #facts>
