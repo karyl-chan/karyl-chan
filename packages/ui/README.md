@@ -125,6 +125,7 @@ async function remove() {
 | `AppToast` + `useToastStore` | 通知；app 根部放一個 `<AppToast />` |
 | `AppErrorNotice` | 留在原地的錯誤提示：一句原因（`message`）、下一步放 `#actions`（一個 `btn btn-xs` 或連結）、伺服器原文收合在 `detail`（切換字樣 `detailsLabel`，預設 "Details"）；toast 會自己消失、放不了按鈕，需要下一步的錯誤用這個 |
 | `AppItemCard` | 可展開的設定卡片 |
+| `AppCollapsible` | 可收合的區塊（側欄清單、資訊面板）：標題列是按鈕，收合時顯示 `count` 與 `alert` 徽章，`#end` 放標題列尾端的動作，`storageKey` 記住開合，`reveal()` 展開並把焦點移到標題列 |
 | `UserAvatar` / `UserCard` / `UserItem` / `UnreadPill` | Discord 使用者顯示 |
 | `AppPendingFiles` | 選了還沒送出的檔案：圖片是縮圖（本機 object URL，檔案離開清單或元件卸載時釋放），其他檔案是名稱與大小；各有移除鈕（`@remove(index)`）。放在 composer 裡時給它 `class="composer-attachments"` |
 | `AppAttachmentList` | 已送出的附件（`items: AttachmentItem[]`）：`image` 的是縮圖，按下看大圖；其他檔案一列一個，名稱就是下載連結。`url` / `downloadUrl` 由使用端提供；`removable` + `busyId` 是移除鈕；`flag` 或 `#flag` slot 是旁邊的徽章 |
@@ -139,6 +140,28 @@ async function remove() {
 <AppTextField v-model="url" label="PR 網址" hint="或這個 repo 的 #12">
     <template #append><button type="submit" class="btn">連結</button></template>
 </AppTextField>
+```
+
+```vue
+<AppCollapsible ref="tickets" title="工作票" :count="items.length" :alert="waiting"
+    :alert-label="(n) => `${n} 件等你處理`" storage-key="sidebar.tickets" :level="3">
+    <template #end><RouterLink to="/tickets">全部</RouterLink></template>
+    <ul class="list">…</ul>
+</AppCollapsible>
+```
+
+`count` / `alert` 只在收合時出現；徽章的無障礙名稱預設是英文（`5 items`、`1 waiting for you`），用 `countLabel` /
+`alertLabel` 傳入函式改寫。localStorage 被封鎖時，開合只在這次頁面內有效。展開時內容淡入、箭頭翻轉（120ms），
+`prefers-reduced-motion` 時都不播放。
+
+`AppPopover` / `AppMenu` 的 `#trigger` 會把 `aria-haspopup`、`aria-expanded` 與錨點放在 slot 的第一個元素上，所以觸發元素要是按鈕本身。
+要用目前使用者（頭像、名稱）當觸發鈕時，用 `UserItem` 的 `as="trigger"`：根元素就是按鈕，傳給它的屬性（例如 `aria-label`）也落在按鈕上。
+
+```vue
+<AppMenu aria-label="帳號">
+    <template #trigger><UserItem as="trigger" :name="me.name" :avatar-url="me.avatar" aria-label="帳號選單" /></template>
+    <button type="button" class="menu-item" role="menuitem" @click="signOut">登出</button>
+</AppMenu>
 ```
 
 附件的文字預設是英文（`Remove …`、`View image …`），中文介面用 `label`、`removeLabel`、`viewLabel` 等 props 換掉：
@@ -212,6 +235,7 @@ async function remove() {
 | `tabs`、`segmented` 當作頁內分頁（`role="tablist"`） | `AppTabs` / `AppTabsRouted` |
 | `field` + `input` / `textarea` | `AppTextField` / `AppTextArea` |
 | `avatar` 顯示 Discord 使用者 | `UserAvatar` / `UserItem` / `UserCard` |
+| `accordion` 當作會收合的區塊（標題列要放數量、提醒或其他動作，或要記住開合） | `AppCollapsible`（一列列在原地展開的清單仍用 `accordion` / `AppItemCard`） |
 | `composer-attachments` 裡的待送檔案 | `AppPendingFiles` |
 | 單張圖片的 `lightbox` | `AppImageLightbox` |
 
