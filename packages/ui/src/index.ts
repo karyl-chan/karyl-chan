@@ -23,6 +23,7 @@ export {
 } from "./lib/space";
 
 // ── Components ───────────────────────────────────────────────────────────
+export { default as AppCollapsible } from "./components/AppCollapsible.vue";
 export { default as AppConfirmDialog } from "./components/AppConfirmDialog.vue";
 export { default as AppItemCard } from "./components/AppItemCard.vue";
 export type { AccentBarTone } from "./components/AppItemCard.vue";

@@ -120,6 +120,7 @@ async function remove() {
 | `AppTabs` / `AppTabsRouted` | 兩層分頁；手機放不下時橫向捲動，選中的分頁會保持在畫面內；`AppTabsRouted` 會同步到網址 |
 | `AppToast` + `useToastStore` | 通知；app 根部放一個 `<AppToast />` |
 | `AppItemCard` | 可展開的設定卡片 |
+| `AppCollapsible` | 可收合的區塊（側欄清單、資訊面板）：標題列是按鈕，收合時顯示 `count` 與 `alert` 徽章，`#end` 放標題列尾端的動作，`storageKey` 記住開合，`reveal()` 展開並把焦點移到標題列 |
 | `UserAvatar` / `UserCard` / `UserItem` / `UnreadPill` | Discord 使用者顯示 |
 | `useColorScheme` | 深淺色切換（`light` / `dark` / `system`），寫在 `<html data-theme>` |
 
@@ -131,6 +132,18 @@ async function remove() {
     <template #append><button type="submit" class="btn">連結</button></template>
 </AppTextField>
 ```
+
+```vue
+<AppCollapsible ref="tickets" title="工作票" :count="items.length" :alert="waiting"
+    :alert-label="(n) => `${n} 件等你處理`" storage-key="sidebar.tickets" :level="3">
+    <template #end><RouterLink to="/tickets">全部</RouterLink></template>
+    <ul class="list">…</ul>
+</AppCollapsible>
+```
+
+`count` / `alert` 只在收合時出現；徽章的無障礙名稱預設是英文（`5 items`、`1 waiting for you`），用 `countLabel` /
+`alertLabel` 傳入函式改寫。localStorage 被封鎖時，開合只在這次頁面內有效。展開時內容淡入、箭頭翻轉（120ms），
+`prefers-reduced-motion` 時都不播放。
 
 各元件的 props 寫在原始碼開頭的註解裡（`src/components/*.vue`）。
 
@@ -148,6 +161,7 @@ async function remove() {
 | `tabs`、`segmented` 當作頁內分頁（`role="tablist"`） | `AppTabs` / `AppTabsRouted` |
 | `field` + `input` / `textarea` | `AppTextField` / `AppTextArea` |
 | `avatar` 顯示 Discord 使用者 | `UserAvatar` / `UserItem` / `UserCard` |
+| `accordion` 當作會收合的區塊（標題列要放數量、提醒或其他動作，或要記住開合） | `AppCollapsible`（一列列在原地展開的清單仍用 `accordion` / `AppItemCard`） |
 
 （換頁用的連結式分頁不是 tablist，可以直接寫 `<nav>` 裡的 `tabs` + `RouterLink` 與 `aria-current="page"`。）
 
