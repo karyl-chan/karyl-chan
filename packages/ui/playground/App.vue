@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import {
+    AppErrorNotice,
     AppHelpTip,
     AppItemCard,
     AppMenu,
@@ -211,6 +212,31 @@ async function askDelete() {
                     <template #title>Disabled behavior with a long title that should end in an ellipsis on narrow screens</template>
                     <p>Hidden body.</p>
                 </AppItemCard>
+            </Stack>
+        </section>
+
+        <section class="pg-section">
+            <h2>Error notices</h2>
+            <Stack gap="xs">
+                <AppErrorNotice
+                    message="Your session has expired. Reload the page to sign in again."
+                    detail="401 Unauthorized&#10;code: SESSION_EXPIRED&#10;request: GET /api/guilds/123456789012345678/behaviors"
+                >
+                    <template #actions>
+                        <button type="button" class="btn btn-xs">Reload</button>
+                    </template>
+                </AppErrorNotice>
+                <AppErrorNotice
+                    title="Could not load the rules"
+                    message="The bot has no permission to read this channel. Grant it in the server settings."
+                    detail="DiscordAPIError[50001]: Missing Access"
+                    details-label="Technical details"
+                >
+                    <template #actions>
+                        <a href="#" class="btn btn-xs">Open settings</a>
+                    </template>
+                </AppErrorNotice>
+                <AppErrorNotice message="Something went wrong." />
             </Stack>
         </section>
 
