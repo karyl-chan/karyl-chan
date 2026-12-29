@@ -19,6 +19,15 @@ import { registerRuntimeEvents } from "../src/runtime/discord-runtime-events.js"
 import type { RuntimeContext } from "../src/runtime/context.js";
 import { t } from "../src/i18n/index.js";
 
+// discord.js loads most of its client internals lazily: the Client
+// constructor's ActionsManager runs ~64 `require()` calls the first time a
+// Client is built in a process. Left to the first test, that one-off module
+// loading counts against the test's timeout — and on a loaded Windows runner
+// it took 40 s (> the 30 s budget) while the test's own work takes ~1 ms.
+// Build one throwaway client at import time so the loading belongs to the
+// file's import phase, and each test only measures the wiring it asserts.
+createBotClient();
+
 /** Build a ctx with a real (un-logged-in) client; the singletons are
  *  only touched inside handler bodies, which this test never fires. */
 function makeCtx(interactionDispatcher: unknown = {}): RuntimeContext {
