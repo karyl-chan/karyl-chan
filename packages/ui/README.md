@@ -60,7 +60,7 @@ Master UI 有、但本套件還沒有包的彈出元件，才直接寫標記：
 | --- | --- | --- |
 | `tooltip` | `interestfor` + `<div popover="hint" class="tooltip">`，不需要 script | 只能補充按鈕名稱，不能取代 `aria-label`；手機沒有 hover，不要把必要資訊只放在 tooltip |
 | `coachmark` | 照合約標記 | 手機上不會變成 sheet |
-| `lightbox` | `<dialog class="lightbox">` | 同上；開關請自己同步 Vue 狀態 |
+| `lightbox` | 單張圖片放大看請用 `AppImageLightbox`；一組圖片輪播才寫 `<dialog class="lightbox">` | 同上；開關請自己同步 Vue 狀態 |
 | `command`（指令面板） | `<dialog class="dialog command">` + `command` behavior | 同上 |
 
 這些如果在專案裡會用到第二次以上，請在本套件新增包裝元件，而不是在各頁各寫一份。
@@ -130,6 +130,10 @@ async function remove() {
 | `AppItemCard` | 可展開的設定卡片 |
 | `AppCollapsible` | 可收合的區塊（側欄清單、資訊面板）：標題列是按鈕，收合時顯示 `count` 與 `alert` 徽章，`#end` 放標題列尾端的動作，`storageKey` 記住開合，`reveal()` 展開並把焦點移到標題列 |
 | `UserAvatar` / `UserCard` / `UserItem` / `UnreadPill` | Discord 使用者顯示 |
+| `AppPendingFiles` | 選了還沒送出的檔案：圖片是縮圖（本機 object URL，檔案離開清單或元件卸載時釋放），其他檔案是名稱與大小；各有移除鈕（`@remove(index)`）。放在 composer 裡時給它 `class="composer-attachments"` |
+| `AppAttachmentList` | 已送出的附件（`items: AttachmentItem[]`）：`image` 的是縮圖，按下看大圖；其他檔案一列一個，名稱就是下載連結。`url` / `downloadUrl` 由使用端提供；`removable` + `busyId` 是移除鈕；`flag` 或 `#flag` slot 是旁邊的徽章 |
+| `AppImageLightbox` | 一張圖片放大看（`visible` + `@close`，用 `AppModal` 做的）；預設 slot 是圖片下方的說明 |
+| `formatFileSize` | 檔案大小的文字（`3.4 KB`、`4.2 MB`） |
 | `useColorScheme` | 深淺色切換（`light` / `dark` / `system`），寫在 `<html data-theme>` |
 
 欄位旁邊要放按鈕時用 `#append`（`AppTextField`、`AppTextArea`、`AppSelectField` 都有），不要自己用 `Cluster` 排：按鈕會和
@@ -161,6 +165,29 @@ async function remove() {
     <template #trigger><UserItem as="trigger" :name="me.name" :avatar-url="me.avatar" aria-label="帳號選單" /></template>
     <button type="button" class="menu-item" role="menuitem" @click="signOut">登出</button>
 </AppMenu>
+```
+
+附件的文字預設是英文（`Remove …`、`View image …`），中文介面用 `label`、`removeLabel`、`viewLabel` 等 props 換掉：
+
+```vue
+<form class="composer">
+    <AppPendingFiles
+        class="composer-attachments"
+        :files="files"
+        label="要附上的檔案"
+        :view-label="(name) => `查看圖片 ${name}`"
+        :remove-label="(name) => `移除 ${name}`"
+        close-label="關閉"
+        @remove="(i) => files.splice(i, 1)"
+    />
+    <textarea class="composer-field" aria-label="訊息"></textarea>
+    …
+</form>
+
+<AppAttachmentList :items="attachments.map((a) => ({
+    id: a.id, name: a.name, size: a.size, image: a.kind === 'image',
+    url: `/files/${a.id}`, downloadUrl: `/files/${a.id}?download=1`,
+}))" />
 ```
 
 ### 右鍵選單
@@ -244,6 +271,8 @@ Master UI menu behavior 的操作；Esc、Tab、點外面或選了項目就關�
 | `field` + `input` / `textarea` | `AppTextField` / `AppTextArea` |
 | `avatar` 顯示 Discord 使用者 | `UserAvatar` / `UserItem` / `UserCard` |
 | `accordion` 當作會收合的區塊（標題列要放數量、提醒或其他動作，或要記住開合） | `AppCollapsible`（一列列在原地展開的清單仍用 `accordion` / `AppItemCard`） |
+| `composer-attachments` 裡的待送檔案 | `AppPendingFiles` |
+| 單張圖片的 `lightbox` | `AppImageLightbox` |
 
 （換頁用的連結式分頁不是 tablist，可以直接寫 `<nav>` 裡的 `tabs` + `RouterLink` 與 `aria-current="page"`。）
 
