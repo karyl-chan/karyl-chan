@@ -2,6 +2,8 @@
 import { ref } from 'vue';
 import {
     AppAttachmentList,
+    AppErrorNotice,
+    AppHelpTip,
     AppItemCard,
     AppMenu,
     AppModal,
@@ -240,7 +242,32 @@ async function askDelete() {
         </section>
 
         <section class="pg-section">
-            <h2>Overlays</h2>
+            <h2>Error notices</h2>
+            <Stack gap="xs">
+                <AppErrorNotice
+                    message="Your session has expired. Reload the page to sign in again."
+                    detail="401 Unauthorized&#10;code: SESSION_EXPIRED&#10;request: GET /api/guilds/123456789012345678/behaviors"
+                >
+                    <template #actions>
+                        <button type="button" class="btn btn-xs">Reload</button>
+                    </template>
+                </AppErrorNotice>
+                <AppErrorNotice
+                    title="Could not load the rules"
+                    message="The bot has no permission to read this channel. Grant it in the server settings."
+                    detail="DiscordAPIError[50001]: Missing Access"
+                    details-label="Technical details"
+                >
+                    <template #actions>
+                        <a href="#" class="btn btn-xs">Open settings</a>
+                    </template>
+                </AppErrorNotice>
+                <AppErrorNotice message="Something went wrong." />
+            </Stack>
+        </section>
+
+        <section class="pg-section">
+            <h2>Overlays <AppHelpTip label="Overlays">Each overlay is anchored to its trigger on a wide screen and becomes a bottom sheet on a phone.</AppHelpTip></h2>
             <Cluster gap="xs">
                 <button type="button" class="btn" @click="modalOpen = true">Open modal</button>
                 <button type="button" class="btn" @click="askDelete">Confirm</button>

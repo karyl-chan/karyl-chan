@@ -33,7 +33,9 @@ karyl-chan 的 bot 前端與各 plugin webui 共用的 Vue UI。外觀與元件�
 | 彈窗、表單對話框 | `AppModal` | `<dialog class="dialog">` |
 | 確認「要不要做」 | `useConfirm()` 的 `await confirm({...})`；需要載入中、錯誤訊息時用 `AppConfirmDialog` | 自己組 dialog + 兩個按鈕 |
 | 點按鈕出現的浮層（分享、小表單、篩選） | `AppPopover`（`#trigger` slot） | `<div popover class="popover">` |
+| 標題旁「這是怎麼運作的」說明 | `AppHelpTip`（`label` + 內文 slot） | 自己組 `AppPopover` + `?` 按鈕 |
 | 在指標位置出現的浮層（右鍵選單、選取文字後的工具列） | `AppPopover` + `referenceEl`（用 `createVirtualElementFromEvent(event)` 建立） | 自己算座標的 `position: fixed` 浮層 |
+| 滑過或聚焦連結時的預覽（票、使用者的摘要卡） | `AppHoverCard`（`#trigger` slot；多個觸發元素共用一張、或 `v-html` 內容用 `delegateRoot` + `delegateSelector`） | `<div popover="hint" class="popover">` + 自己寫 `interestfor` |
 | 一個按鈕後面的幾個動作 | `AppMenu`，項目寫 `<button class="menu-item" role="menuitem">` | `<div popover class="menu">` |
 | 從清單選一個值（可搜尋也是） | `AppSelectField`（`filter` 開啟搜尋） | `combobox` / `listbox` 標記、自製下拉 |
 | 操作完成的通知 | `useToastStore().show(...)`，根部放一個 `<AppToast />` | `toast-region` 標記 |
@@ -115,10 +117,13 @@ async function remove() {
 | `AppModal` | 受控彈窗（`visible` + `@close`）；手機自動改成可下滑關閉的底部 sheet |
 | `useConfirm` / `AppConfirmDialog` | `await confirm({...})` 回傳 `true` / `false`；不需要在根部放任何元件 |
 | `AppPopover` / `AppMenu` | 錨定在觸發元素上的浮層與選單；手機改底部 sheet |
+| `AppHoverCard` | 滑過與聚焦時的預覽（`popover="hint"` + `interestfor`）；見下方「滑過預覽」 |
+| `AppHelpTip` | 標題旁的圓形 `?` 按鈕，點開是「這是怎麼運作的」說明（內文放 slot）；`label` 是說明的對象，用於按鈕的無障礙名稱（預設 `Help: <label>`，換語言用 `buttonLabel`）與手機 sheet 的標題 |
 | `AppSelectField` | 下拉欄位（原生 select；`filter` 時可搜尋），支援 `label`、`hint`、`error`、`hideLabel`；選項的 `note` 是接在標籤後面的次要標註，不列入搜尋 |
 | `AppTextField` / `AppTextArea` | 文字欄位，label、hint、error 都有無障礙關聯 |
 | `AppTabs` / `AppTabsRouted` | 兩層分頁；手機放不下時橫向捲動，選中的分頁會保持在畫面內；`AppTabsRouted` 會同步到網址 |
 | `AppToast` + `useToastStore` | 通知；app 根部放一個 `<AppToast />` |
+| `AppErrorNotice` | 留在原地的錯誤提示：一句原因（`message`）、下一步放 `#actions`（一個 `btn btn-xs` 或連結）、伺服器原文收合在 `detail`（切換字樣 `detailsLabel`，預設 "Details"）；toast 會自己消失、放不了按鈕，需要下一步的錯誤用這個 |
 | `AppItemCard` | 可展開的設定卡片 |
 | `UserAvatar` / `UserCard` / `UserItem` / `UnreadPill` | Discord 使用者顯示 |
 | `AppPendingFiles` | 選了還沒送出的檔案：圖片是縮圖（本機 object URL，檔案離開清單或元件卸載時釋放），其他檔案是名稱與大小；各有移除鈕（`@remove(index)`）。放在 composer 裡時給它 `class="composer-attachments"` |
@@ -161,6 +166,37 @@ async function remove() {
 
 各元件的 props 寫在原始碼開頭的註解裡（`src/components/*.vue`）。
 
+### 滑過預覽（`AppHoverCard`）
+
+連結或按鈕在滑鼠滑過、鍵盤聚焦時顯示的預覽卡，例如票號 chip 滑過時顯示標題與狀態。用的是 Master UI `popover` 合約的
+`popover="hint"` + 觸發元素上的 `interestfor`（interest invokers），由瀏覽器開關，不需要 script；觸控螢幕上是長按。
+
+```vue
+<AppHoverCard>
+    <template #trigger><a :href="url" class="chip">#{{ ticket.number }}</a></template>
+    <strong>{{ ticket.title }}</strong>
+    <p>{{ ticket.state }}</p>
+</AppHoverCard>
+```
+
+- **觸發元素要能自己運作。**`#trigger` 的第一個元素會被加上 `interestfor`，它必須是 `<a href>` 或 `<button>`。
+  預覽只能是補充：不支援 interest invokers 的瀏覽器不會出現預覽，手機上也沒有 hover，所以不要把必要資訊或操作只放在預覽裡。
+- **一張預覽給很多觸發元素共用**（清單、`v-html` 的 Markdown）：給 `delegateRoot`（容器元素）與 `delegateSelector`，
+  容器底下符合的元素都會被加上 `interestfor`，之後換掉的內容也會。default slot 的 `trigger` 是目前指標或焦點所在的那一個
+  （在瀏覽器顯示預覽之前就更新），依它渲染內容。只有一個在別處的觸發元素時用 `referenceEl`。
+
+  ```vue
+  <div ref="body" v-html="html" />
+  <AppHoverCard :delegate-root="body" delegate-selector="a[data-ref]">
+      <template #default="{ trigger }"><RefSummary v-if="trigger" :ref-id="trigger.dataset.ref" /></template>
+  </AppHoverCard>
+  ```
+
+- **`fallback`**：瀏覽器沒有 interest invokers 時，改用指標（滑鼠、筆；不含觸控，點一下仍然只是跟著連結走）與焦點事件，
+  在 `openDelay`（預設 500 ms）後呼叫 `showPopover()`、離開 `closeDelay`（預設 250 ms）後 `hidePopover()`，Esc 也會關。
+  指標從觸發元素移進預覽時不會關。不開的話照 Master UI 合約，這種瀏覽器就不顯示預覽。
+- `placement` 與 `AppPopover` 相同；`show`（帶觸發元素）、`hide` 事件；`hide()` 可以立即關掉。
+
 ## 直接使用 Master UI 元件
 
 先確認本套件沒有包。以下 Master UI 元件已經有包裝，請用右邊的元件，不要自己寫它們的標記：
@@ -168,10 +204,11 @@ async function remove() {
 | Master UI 元件 | 用這個 |
 | --- | --- |
 | `dialog`（含手機的 `dialog-sheet`） | `AppModal`、`useConfirm` / `AppConfirmDialog` |
-| `popover` | `AppPopover` |
+| `popover` | `AppPopover`；`popover="hint"` 的滑過預覽用 `AppHoverCard` |
 | `menu` | `AppMenu` |
 | `select`、`combobox`、`listbox`（表單裡選一個值） | `AppSelectField` |
 | `toast` | `AppToast` + `useToastStore` |
+| `alert` 顯示錯誤（`alert-danger`） | `AppErrorNotice` |
 | `tabs`、`segmented` 當作頁內分頁（`role="tablist"`） | `AppTabs` / `AppTabsRouted` |
 | `field` + `input` / `textarea` | `AppTextField` / `AppTextArea` |
 | `avatar` 顯示 Discord 使用者 | `UserAvatar` / `UserItem` / `UserCard` |

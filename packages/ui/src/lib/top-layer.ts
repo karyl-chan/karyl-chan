@@ -21,3 +21,13 @@ export function showPopover(element: HTMLElement): void {
 export function hidePopover(element: HTMLElement): void {
   if (isPopoverOpen(element)) element.hidePopover?.();
 }
+
+/**
+ * Whether the browser has interest invokers (`interestfor` opening a `popover="hint"` on hover and focus).
+ * Read each time, so a test can add or remove the property.
+ */
+export function supportsInterestFor(): boolean {
+  if (typeof HTMLElement === 'undefined') return false;
+  return [HTMLElement, globalThis.HTMLButtonElement, globalThis.HTMLAnchorElement]
+    .some((type) => !!type && 'interestForElement' in type.prototype);
+}

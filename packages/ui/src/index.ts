@@ -26,6 +26,9 @@ export {
 export { default as AppAttachmentList } from "./components/AppAttachmentList.vue";
 export type { AttachmentItem } from "./components/AppAttachmentList.vue";
 export { default as AppConfirmDialog } from "./components/AppConfirmDialog.vue";
+export { default as AppErrorNotice } from "./components/AppErrorNotice.vue";
+export { default as AppHelpTip } from "./components/AppHelpTip.vue";
+export { default as AppHoverCard } from "./components/AppHoverCard.vue";
 export { default as AppImageLightbox } from "./components/AppImageLightbox.vue";
 export { default as AppItemCard } from "./components/AppItemCard.vue";
 export type { AccentBarTone } from "./components/AppItemCard.vue";
