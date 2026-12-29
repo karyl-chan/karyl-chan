@@ -123,6 +123,7 @@ async function remove() {
 | `AppTextField` / `AppTextArea` | 文字欄位，label、hint、error 都有無障礙關聯 |
 | `AppTabs` / `AppTabsRouted` | 兩層分頁；手機放不下時橫向捲動，選中的分頁會保持在畫面內；`AppTabsRouted` 會同步到網址 |
 | `AppToast` + `useToastStore` | 通知；app 根部放一個 `<AppToast />` |
+| `AppCopyButton` | 只有圖示的複製鈕（`value` + `label`；按鈕名稱預設 `Copy <label>`，換語言用 `buttonLabel`）：按下後圖示短暫換成勾，旁邊的 `role="status"` 說「已複製」或沒複製的原因，3 秒後清空，同一句再出現也會再播報；值含控制字元（換行、escape sequence）時不複製，免得貼到終端機執行和畫面不同的東西。各句字樣用 `copiedMessage`、`failedMessage`、`emptyMessage`、`controlCharactersMessage` 換；判斷邏輯另外匯出為 `copyRefusal` |
 | `AppErrorNotice` | 留在原地的錯誤提示：一句原因（`message`）、下一步放 `#actions`（一個 `btn btn-xs` 或連結）、伺服器原文收合在 `detail`（切換字樣 `detailsLabel`，預設 "Details"）；toast 會自己消失、放不了按鈕，需要下一步的錯誤用這個 |
 | `AppItemCard` | 可展開的設定卡片 |
 | `UserAvatar` / `UserCard` / `UserItem` / `UnreadPill` | Discord 使用者顯示 |
@@ -182,6 +183,7 @@ async function remove() {
 | `select`、`combobox`、`listbox`（表單裡選一個值） | `AppSelectField` |
 | `toast` | `AppToast` + `useToastStore` |
 | `alert` 顯示錯誤（`alert-danger`） | `AppErrorNotice` |
+| `copy` 複製一個值（分支、路徑、commit） | `AppCopyButton`（拒絕含控制字元的值，狀態看得見） |
 | `tabs`、`segmented` 當作頁內分頁（`role="tablist"`） | `AppTabs` / `AppTabsRouted` |
 | `field` + `input` / `textarea` | `AppTextField` / `AppTextArea` |
 | `avatar` 顯示 Discord 使用者 | `UserAvatar` / `UserItem` / `UserCard` |
