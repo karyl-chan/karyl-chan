@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import {
     AppContextMenu,
+    AppCopyButton,
     AppErrorNotice,
     AppHelpTip,
     AppItemCard,
@@ -217,6 +218,15 @@ async function askDelete() {
                     <template #title>Disabled behavior with a long title that should end in an ellipsis on narrow screens</template>
                     <p>Hidden body.</p>
                 </AppItemCard>
+            </Stack>
+        </section>
+
+        <section class="pg-section">
+            <h2>Copy buttons</h2>
+            <Stack gap="xs">
+                <Cluster gap="xs"><code>adp/12-schema</code><AppCopyButton value="adp/12-schema" label="branch" /></Cluster>
+                <Cluster gap="xs"><code>D:\adp\worktrees\12</code><AppCopyButton value="D:\adp\worktrees\12" label="path" button-label="複製路徑" copied-message="已複製" /></Cluster>
+                <Cluster gap="xs"><code>a&#9166;rm -rf /</code><AppCopyButton :value="'a\nrm -rf /'" label="command" /></Cluster>
             </Stack>
         </section>
 
