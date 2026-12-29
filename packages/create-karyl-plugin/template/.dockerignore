@@ -1,0 +1,8 @@
+# Keep the build context small and free of secrets: the image is built
+# from package.json, tsconfig.json, src/ and karyl-service.json only.
+.git
+.env*
+node_modules
+dist
+data
+*.log

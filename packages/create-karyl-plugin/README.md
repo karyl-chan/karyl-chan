@@ -19,7 +19,7 @@ Flags:
 | Flag | Default | What |
 |------|---------|------|
 | `<target-dir>` | — (required) | Directory to create the plugin in. |
-| `--key <key>` | derived from the dir name | Manifest key (`[a-z0-9][a-z0-9-]*`). |
+| `--key <key>` | derived from the dir name | Manifest key (`[a-z0-9][a-z0-9-]*`, at most 27 characters so `/<key>-ping` fits the 32-character command limit). |
 | `--name "<name>"` | title-cased key | Human-readable plugin name. |
 
 The generated plugin registers one command, `/<key>-ping`, that replies

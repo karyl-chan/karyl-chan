@@ -54,6 +54,9 @@ services:
       KARYL_AUDIENCE: __PLUGIN_KEY__
       # The first admins: set by the environment, not by who logs in first.
       KARYL_ADMIN_DISCORD_IDS: ${BOT_OWNER_IDS}
+      # Who may log in: comma-separated Discord ids, or * for anyone the
+      # bot gives a login link to. Empty: the admins above only.
+      KARYL_ALLOWED_DISCORD_IDS: ${KARYL_ALLOWED_DISCORD_IDS:-}
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env (openssl rand -hex 32)}
     volumes:
       - data:/app/data   # the service's state; initialized on every start

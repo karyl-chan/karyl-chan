@@ -5,8 +5,11 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 // `Authorization: Bearer <token>`.
 //
 // Why not a cookie: the login lands under /plugin/<key>/, and the bot's
-// plugin proxy strips the `cookie` header until karyl-chan#287 (Cookie
-// Session) is done: https://github.com/karyl-chan/karyl-chan/issues/287
+// plugin proxy forwards cookies only for a plugin with a Cookie Session —
+// one whose manifest declares `cookieSession: true` AND an admin has
+// granted it on the plugin's Security tab. A Bearer token works without
+// that grant, so it is the default here. To use cookies instead, see the
+// SDK README's "Cookie Session" (you then handle CSRF yourself).
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 

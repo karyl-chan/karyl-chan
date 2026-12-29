@@ -18,6 +18,7 @@ import {
   toPluginKey,
   toDisplayName,
   SDK_VERSION,
+  MAX_PLUGIN_KEY_LENGTH,
 } from "../index.js";
 
 async function freshTmp() {
@@ -51,7 +52,11 @@ test("generated project declares itself in a karyl-service.json that passes the 
   const { ok, errors } = await validateService(service);
   assert.equal(ok, true, JSON.stringify(errors));
   assert.equal(service.key, "hello-service");
-  assert.deepEqual(service.login, { name: "Hello", redirectPath: "/auth/karyl" });
+  assert.deepEqual(service.login, {
+    name: "Hello",
+    redirectPath: "/auth/karyl",
+    access: "owners",
+  });
   assert.equal(
     service.$schema,
     "./node_modules/@karyl-chan/plugin-sdk/schema/karyl-service.schema.json",
@@ -88,20 +93,106 @@ test("generated project follows the service contract", async () => {
   assert.match(config, /process\.env\.KARYL_ISSUER/);
   assert.match(config, /process\.env\.KARYL_AUDIENCE/);
 
-  // Login through createServiceLogin; the session travels in
-  // Authorization, never in a cookie (karyl-chan#287).
+  // Login through createServiceLogin, limited by an allow-list; the
+  // session travels in Authorization (no Cookie Session grant needed).
   const web = await readFile(join(targetDir, "src/web.ts"), "utf8");
-  assert.match(web, /createServiceLogin\(/);
-  assert.match(web, /Authorization: "Bearer "/);
-  const session = await readFile(join(targetDir, "src/session.ts"), "utf8");
-  assert.match(session, /issues\/287/);
-  for (const file of ["src/web.ts", "src/session.ts", "src/index.ts", "src/plugin.ts"]) {
+  assert.match(web, /createServiceLogin\(\{[\s\S]*allow: \(userId\) => mayLogIn\(config\.allowedLogins, userId\)/);
+  const browser = await readFile(join(targetDir, "src/browser.ts"), "utf8");
+  assert.match(browser, /Authorization: "Bearer "/);
+  assert.match(config, /process\.env\.KARYL_ALLOWED_DISCORD_IDS/);
+  for (const file of [
+    "src/web.ts",
+    "src/browser.ts",
+    "src/session.ts",
+    "src/index.ts",
+    "src/plugin.ts",
+  ]) {
     const source = await readFile(join(targetDir, file), "utf8");
     assert.doesNotMatch(source, /set-cookie|setCookie|document\.cookie|headers\.cookie/i, file);
   }
 
   const gitignore = await readFile(join(targetDir, ".gitignore"), "utf8");
   assert.match(gitignore, /^data\/$/m);
+});
+
+test("every page sends its own CSP and loads only its own script files", async () => {
+  const base = await freshTmp();
+  const targetDir = join(base, "csp");
+  await scaffold({ targetDir });
+  const web = await readFile(join(targetDir, "src/web.ts"), "utf8");
+
+  // One page() helper renders every HTML response, and it sets the CSP.
+  const pageHelper = /function page\([\s\S]*?\n\}/.exec(web)?.[0] ?? "";
+  assert.match(pageHelper, /"Content-Security-Policy", CONTENT_SECURITY_POLICY/);
+  assert.equal(web.match(/text\/html/g)?.length, 1, "HTML only through page()");
+  const policy = /CONTENT_SECURITY_POLICY = \[([\s\S]*?)\]/.exec(web)?.[1] ?? "";
+  assert.match(policy, /"script-src 'self'"/);
+  assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval/);
+
+  // No inline script and no inline handlers: every <script> has a src.
+  const scripts = [...web.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
+  assert.ok(scripts.length >= 3);
+  for (const [tag, attrs, body] of scripts) {
+    assert.match(attrs, /^ src="(\.\.\/)?assets\/[a-z]+\.js"$/, tag);
+    assert.equal(body, "", tag);
+  }
+  assert.doesNotMatch(web, /\son[a-z]+=/i);
+});
+
+test("a key too long for the template's command is refused up front", async () => {
+  const base = await freshTmp();
+  assert.equal(MAX_PLUGIN_KEY_LENGTH, 27);
+  const longest = "a".repeat(27);
+  const out = await scaffold({ targetDir: join(base, "ok"), key: longest });
+  const pluginTs = await readFile(join(out.targetDir, "src/plugin.ts"), "utf8");
+  const commandName = /name: "([^"]+)"/.exec(pluginTs)?.[1] ?? "";
+  // definePluginCommand's rule for a command name.
+  assert.match(commandName, /^[a-z0-9][a-z0-9-]{0,31}$/);
+
+  await assert.rejects(
+    () => scaffold({ targetDir: join(base, "explicit"), key: "a".repeat(28) }),
+    /28 characters; the most is 27/,
+  );
+  await assert.rejects(
+    () => scaffold({ targetDir: join(base, "a-directory-name-that-is-way-too-long") }),
+    /the most is 27/,
+  );
+  await assert.rejects(
+    () => scaffold({ targetDir: join(base, "bad"), key: "Not_A_Key" }),
+    /invalid plugin key/,
+  );
+  // Nothing was written for a refused key.
+  await assert.rejects(access(join(base, "explicit")));
+});
+
+test("template ships a .dockerignore that keeps secrets and build output out", async () => {
+  const base = await freshTmp();
+  const targetDir = join(base, "docker");
+  await scaffold({ targetDir });
+  const lines = (await readFile(join(targetDir, ".dockerignore"), "utf8"))
+    .split(/\r?\n/)
+    .map((line) => line.trim());
+  for (const entry of [".env*", ".git", "node_modules", "dist", "data"]) {
+    assert.ok(lines.includes(entry), `.dockerignore lacks ${entry}`);
+  }
+});
+
+test("docs no longer say the proxy always strips cookies", async () => {
+  const base = await freshTmp();
+  const targetDir = join(base, "docs");
+  await scaffold({ targetDir });
+  const contract = fileURLToPath(
+    new URL("../../plugin-sdk/docs/service-contract.md", import.meta.url),
+  );
+  for (const file of [
+    join(targetDir, "README.md"),
+    join(targetDir, "src/session.ts"),
+    contract,
+  ]) {
+    const text = await readFile(file, "utf8");
+    assert.doesNotMatch(text, /strips? (them|the `?cookie`? header|every cookie)|剝掉|issues\/287|不能靠 cookie/i, file);
+    assert.match(text, /Cookie Session/, file);
+  }
 });
 
 test("toPluginKey normalises to the manifest charset", () => {
@@ -248,6 +339,17 @@ test("release and CI automation continuously cover the initializer", async () =>
   assert.match(publishWorkflow, /--provenance/);
   assert.match(publishWorkflow, /npm view "@karyl-chan\/plugin-sdk@\$\{sdk_version\}"/);
   assert.match(publishWorkflow, /bootstrap:\s*[\s\S]*default: false/);
+  // The SDK wait must allow at least 15 minutes and fit inside the job timeout.
+  const waitAttempts = Number(publishWorkflow.match(/WAIT_ATTEMPTS: (\d+)/)?.[1]);
+  const waitInterval = Number(
+    publishWorkflow.match(/WAIT_INTERVAL_SECONDS: (\d+)/)?.[1],
+  );
+  const jobTimeout = Number(
+    publishWorkflow.match(/^    timeout-minutes: (\d+)/m)?.[1],
+  );
+  assert.ok(waitAttempts * waitInterval >= 15 * 60);
+  assert.ok(jobTimeout * 60 > waitAttempts * waitInterval);
+  assert.match(publishWorkflow, /re-run this workflow/i);
   assert.match(publishWorkflow, /if: \$\{\{ !inputs\.bootstrap \}\}/);
   assert.match(publishWorkflow, /if: \$\{\{ inputs\.bootstrap \}\}/);
   assert.match(publishWorkflow, /secrets\.NPM_BOOTSTRAP_TOKEN/);
