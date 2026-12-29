@@ -81,6 +81,14 @@ describe("karyl-service.schema.json", () => {
     refuses({ ...example, needs: { ...example.needs, mysql: true } });
   });
 
+  it("accepts an optional login.access of owners or all, and nothing else", () => {
+    accepts({ ...example, login: { ...example.login, access: "owners" } });
+    accepts({ ...example, login: { ...example.login, access: "all" } });
+    for (const access of ["admins", "Owners", "", "*", true, ["owners"], null]) {
+      refuses({ ...example, login: { ...example.login, access } });
+    }
+  });
+
   it("refuses wrong shapes", () => {
     refuses({ ...example, port: 0 });
     refuses({ ...example, port: "8031" });

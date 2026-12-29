@@ -47,6 +47,11 @@
         "redirectPath": {
           "description": "Where the login link lands, under /plugin/<key>/.",
           "$ref": "#/definitions/path"
+        },
+        "access": {
+          "description": "Who may log in, for the deploy tooling to set up (KARYL_ALLOWED_DISCORD_IDS): \"owners\" (the default) only the service's owners; \"all\" anyone the bot gives a login link to.",
+          "type": "string",
+          "enum": ["owners", "all"]
         }
       }
     },
