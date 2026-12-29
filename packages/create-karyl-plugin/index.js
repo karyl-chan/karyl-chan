@@ -22,6 +22,31 @@ export const SDK_VERSION = "^1.2.0"; // x-release-please-version
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_DIR = join(HERE, "template");
 
+const KEY_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
+
+// The template's slash command is `<key>-ping`, and a plugin command name
+// is at most 32 characters (definePluginCommand), so a longer key would
+// scaffold fine and then crash the service on its first start.
+const PING_SUFFIX = "-ping";
+const COMMAND_NAME_MAX = 32;
+export const MAX_PLUGIN_KEY_LENGTH = COMMAND_NAME_MAX - PING_SUFFIX.length;
+
+/** Throw unless `key` is one the generated project can start with. */
+export function assertPluginKey(key) {
+  if (!KEY_PATTERN.test(key)) {
+    throw new Error(
+      `invalid plugin key "${key}" — use lowercase letters, digits and hyphens ([a-z0-9][a-z0-9-]*)`,
+    );
+  }
+  if (key.length > MAX_PLUGIN_KEY_LENGTH) {
+    throw new Error(
+      `plugin key "${key}" is ${key.length} characters; the most is ${MAX_PLUGIN_KEY_LENGTH} ` +
+        `(the command /${key}${PING_SUFFIX} must fit Discord's ${COMMAND_NAME_MAX}-character limit) — pass a shorter --key`,
+    );
+  }
+  return key;
+}
+
 /** Lowercase, hyphenate, strip to the manifest key charset [a-z0-9-]. */
 export function toPluginKey(raw) {
   const key = String(raw)
@@ -29,7 +54,7 @@ export function toPluginKey(raw) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  if (!/^[a-z0-9][a-z0-9-]*$/.test(key)) {
+  if (!KEY_PATTERN.test(key)) {
     throw new Error(
       `cannot derive a valid plugin key from "${raw}" — pass --key <key> ([a-z0-9][a-z0-9-]*)`,
     );
@@ -82,7 +107,7 @@ async function copyTemplate(src, dest, vars) {
  * wrapper) so tests can drive it against a temp dir.
  */
 export async function scaffold({ targetDir, key, name, sdkVersion = SDK_VERSION }) {
-  const resolvedKey = key ?? toPluginKey(basename(targetDir));
+  const resolvedKey = assertPluginKey(key ?? toPluginKey(basename(targetDir)));
   const resolvedName = name ?? toDisplayName(resolvedKey);
   // Refuse to scribble over an existing non-empty directory.
   if (existsSync(targetDir)) {

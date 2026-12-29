@@ -76,10 +76,26 @@ person:
   It reads `KARYL_ISSUER` (the bot's `WEB_BASE_URL`), `KARYL_AUDIENCE`
   (= the key) and, when the issuer URL is not reachable from the
   container, `KARYL_JWKS_URL`.
+- Only the owners can log in by default. karyl gives a login link to
+  anyone who asks the bot; the service decides who gets in:
+  `KARYL_ALLOWED_DISCORD_IDS` (comma-separated Discord ids, `*` for
+  anyone), else the ids in `KARYL_ADMIN_DISCORD_IDS`, else nobody. The
+  list is checked at login and again on every request, so a session ends
+  when its user is taken off the list. `login.access` in
+  `karyl-service.json` (`"owners"` or `"all"`) tells the deploy tooling
+  which of the two to set up.
 - The session is a token the service signs with `SESSION_SECRET`; the page
   keeps it in `localStorage` and sends it as `Authorization: Bearer …`.
-  No cookies: the bot's plugin proxy strips them until
-  [karyl-chan#287](https://github.com/karyl-chan/karyl-chan/issues/287).
+  The bot's plugin proxy forwards cookies only for a plugin with a Cookie
+  Session (the manifest declares `cookieSession: true` and an admin grants
+  it on the plugin's Security tab); a Bearer token needs neither, so the
+  starter uses one. See the SDK README's "Cookie Session" to switch.
+- Every page sends its own `Content-Security-Policy`, and its scripts are
+  files served by the service (`/assets/*.js`), never inline: the bot
+  serves `/plugin/__PLUGIN_KEY__/` with a strict `script-src 'self'`
+  policy, under which an inline `<script>` does not run.
+- The plugin key is at most 27 characters, so the command
+  `/__PLUGIN_KEY__-ping` fits Discord's 32-character limit.
 - The Dockerfile builds for several architectures:
   `docker buildx build --platform linux/amd64,linux/arm64 .`
 
@@ -90,9 +106,10 @@ person:
 | `src/plugin.ts` | `definePlugin({...})` — the manifest + command handlers.                  |
 | `src/index.ts`  | Entry point — initializes, then calls `plugin.start()`.                   |
 | `src/init.ts`   | Idempotent start-up initialization: migrate, then admins.                 |
-| `src/web.ts`    | Karyl login (`/auth/karyl`), `/api/me`, the start page.                   |
-| `src/session.ts`| The service's own session token (`Authorization`, not cookies).           |
-| `src/config.ts` | Every environment variable the service reads.                             |
+| `src/web.ts`    | Karyl login (`/auth/karyl`), `/api/me`, the start page, their CSP.        |
+| `src/browser.ts`| The pages' scripts, served as `/assets/*.js`.                             |
+| `src/session.ts`| The service's own session token (`Authorization: Bearer`).                |
+| `src/config.ts` | Every environment variable the service reads, and who may log in.         |
 | `karyl-service.json` | The service declaration for deploy tooling.                          |
 | `.env.example`  | The environment contract (`BOT_URL`, setup secret, `PLUGIN_URL`, `PORT`). |
 

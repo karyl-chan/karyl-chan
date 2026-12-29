@@ -1,6 +1,7 @@
 import { createServiceLogin } from "@karyl-chan/plugin-sdk";
 import type { FastifyInstance, FastifyReply } from "fastify";
-import { config } from "./config.js";
+import { AUTH_SCRIPT, HOME_SCRIPT } from "./browser.js";
+import { config, mayLogIn } from "./config.js";
 import { state } from "./init.js";
 import { sessionFromHeader, signSession } from "./session.js";
 
@@ -11,26 +12,50 @@ import { sessionFromHeader, signSession } from "./session.js";
 // Login: a user sends the bot `!login-__PLUGIN_KEY__` in a DM, the bot
 // answers with a link to `<this service>/auth/karyl?token=<Service Token>`
 // (login.redirectPath in karyl-service.json). createServiceLogin checks
-// the token; the service then hands the browser its own session token,
-// which comes back as `Authorization: Bearer …`, never as a cookie.
+// the token and whether this user may log in at all (KARYL_ALLOWED_DISCORD_IDS,
+// see src/config.ts); the service then hands the browser its own session
+// token, which comes back as `Authorization: Bearer …`.
 
-const SESSION_STORAGE_KEY = "__PLUGIN_KEY__.session";
+/**
+ * Sent with every page. Scripts only from this service's own origin (no
+ * inline script, no `unsafe-inline`): the same rule as the bot's default
+ * policy for /plugin/*, so the pages work whichever of the two applies.
+ */
+export const CONTENT_SECURITY_POLICY = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "script-src-attr 'none'",
+  "connect-src 'self'",
+  "img-src 'self'",
+  "style-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
 
 const login = createServiceLogin({
   audience: config.audience,
   issuer: config.issuer,
   jwksUrl: config.jwksUrl,
+  // Who may log in. karyl hands a token to anyone who asks the bot; the
+  // service decides who gets in.
+  allow: (userId) => mayLogIn(config.allowedLogins, userId),
 });
 
-/** JSON for an inline <script>: `<` escaped so it cannot close the tag. */
-function inlineJson(value: unknown): string {
-  return JSON.stringify(value).replace(/</g, "\\u003c");
+/** Text for HTML: content and double-quoted attribute values. */
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 function page(reply: FastifyReply, status: number, body: string): FastifyReply {
   return reply
     .code(status)
     .header("Content-Type", "text/html; charset=utf-8")
+    .header("Content-Security-Policy", CONTENT_SECURITY_POLICY)
     .header("Cache-Control", "no-store")
     .header("Referrer-Policy", "no-referrer")
     .send(`<!doctype html>
@@ -43,7 +68,18 @@ ${body}
 </html>`);
 }
 
+function script(reply: FastifyReply, source: string): FastifyReply {
+  return reply
+    .header("Content-Type", "text/javascript; charset=utf-8")
+    .header("X-Content-Type-Options", "nosniff")
+    .header("Cache-Control", "no-cache")
+    .send(source);
+}
+
 export function registerWebRoutes(server: FastifyInstance): void {
+  server.get("/assets/auth.js", async (_request, reply) => script(reply, AUTH_SCRIPT));
+  server.get("/assets/home.js", async (_request, reply) => script(reply, HOME_SCRIPT));
+
   server.get<{ Querystring: { token?: string } }>(
     "/auth/karyl",
     async (request, reply) => {
@@ -63,25 +99,26 @@ export function registerWebRoutes(server: FastifyInstance): void {
           { reason: result.reason, detail: result.detail },
           "karyl login refused",
         );
-        // location.replace drops the token from the browser history.
+        // The script drops the token from the address bar and history.
         return page(
           reply,
           result.reason === "not_allowed" ? 403 : 401,
-          `<p>登入失敗。請在 Discord 對 bot 重新傳送 <code>!login-__PLUGIN_KEY__</code>。</p>
-<script>history.replaceState(null, "", new URL("../", location.href));</script>`,
+          result.reason === "not_allowed"
+            ? `<p>你沒有使用這個服務的權限。</p>
+<script src="../assets/auth.js"></script>`
+            : `<p>登入失敗。請在 Discord 對 bot 重新傳送 <code>!login-__PLUGIN_KEY__</code>。</p>
+<script src="../assets/auth.js"></script>`,
         );
       }
       const session = signSession(config.sessionSecret, result.userId);
-      // Keep the session in the browser and move to a URL without the
-      // token right away, so it never stays in the history or a Referer.
+      // The script keeps the session in the browser and moves to a URL
+      // without the token right away, so it never stays in the history
+      // or a Referer.
       return page(
         reply,
         200,
-        `<p>登入中…</p>
-<script>
-localStorage.setItem(${inlineJson(SESSION_STORAGE_KEY)}, ${inlineJson(session)});
-location.replace(new URL("../", location.href));
-</script>`,
+        `<p id="login" data-session="${escapeHtml(session)}">登入中…</p>
+<script src="../assets/auth.js"></script>`,
       );
     },
   );
@@ -92,6 +129,11 @@ location.replace(new URL("../", location.href));
       request.headers.authorization,
     );
     if (!session) return reply.code(401).send({ error: "unauthorized" });
+    // A session outlives a change of who may log in: check again on
+    // every request, so taking someone off the list locks them out.
+    if (!mayLogIn(config.allowedLogins, session.userId)) {
+      return reply.code(403).send({ error: "not_allowed" });
+    }
     return {
       userId: session.userId,
       admin: state().admins.includes(session.userId),
@@ -104,22 +146,7 @@ location.replace(new URL("../", location.href));
       200,
       `<h1>__PLUGIN_NAME__</h1>
 <p id="who">…</p>
-<script>
-(async () => {
-  const who = document.getElementById("who");
-  const session = localStorage.getItem(${inlineJson(SESSION_STORAGE_KEY)});
-  const res = session
-    ? await fetch("api/me", { headers: { Authorization: "Bearer " + session } })
-    : null;
-  if (!res || !res.ok) {
-    localStorage.removeItem(${inlineJson(SESSION_STORAGE_KEY)});
-    who.textContent = "尚未登入：在 Discord 對 bot 傳送 !login-__PLUGIN_KEY__";
-    return;
-  }
-  const me = await res.json();
-  who.textContent = "已登入：" + me.userId + (me.admin ? "(admin)" : "");
-})();
-</script>`,
+<script src="assets/home.js"></script>`,
     ),
   );
 }
