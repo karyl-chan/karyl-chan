@@ -119,6 +119,7 @@ async function remove() {
 | `AppTextField` / `AppTextArea` | 文字欄位，label、hint、error 都有無障礙關聯 |
 | `AppTabs` / `AppTabsRouted` | 兩層分頁；手機放不下時橫向捲動，選中的分頁會保持在畫面內；`AppTabsRouted` 會同步到網址 |
 | `AppToast` + `useToastStore` | 通知；app 根部放一個 `<AppToast />` |
+| `AppDisabledReason` | 停用的按鈕旁顯示為什麼不能按（次要文字，以 `aria-describedby` 關聯） |
 | `AppItemCard` | 可展開的設定卡片 |
 | `UserAvatar` / `UserCard` / `UserItem` / `UnreadPill` | Discord 使用者顯示 |
 | `useColorScheme` | 深淺色切換（`light` / `dark` / `system`），寫在 `<html data-theme>` |
@@ -130,6 +131,16 @@ async function remove() {
 <AppTextField v-model="url" label="PR 網址" hint="或這個 repo 的 #12">
     <template #append><button type="submit" class="btn">連結</button></template>
 </AppTextField>
+```
+
+按鈕停用時用 `AppDisabledReason` 寫出原因，不要用 `title` 或 tooltip：停用的按鈕不在焦點順序裡，鍵盤與觸控使用者看不到
+tooltip，`title` 也不保證會顯示。`reason` 有值時原因以次要文字顯示在按鈕旁，slot 的 `describedby` 交給按鈕的
+`aria-describedby`；`reason` 為空時什麼都不顯示。忙碌中（有 spinner）或原因已經寫在旁邊時不必再加。
+
+```vue
+<AppDisabledReason :reason="blocker" v-slot="{ describedby }">
+    <button type="button" class="btn" :disabled="!!blocker" :aria-describedby="describedby">合併</button>
+</AppDisabledReason>
 ```
 
 各元件的 props 寫在原始碼開頭的註解裡（`src/components/*.vue`）。
