@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.3.0](https://github.com/karyl-chan/karyl-chan/compare/bot-v2.2.0...bot-v2.3.0) (2026-12-29)
+
+
+### Features
+
+* **bot:** machine token page test, ADR 0005 and docs ([c3bb60f](https://github.com/karyl-chan/karyl-chan/commit/c3bb60f3a945e723533618923acaf105f75f5e67))
+* **bot:** machine tokens for the provisioning channel (WIP) ([67d6b72](https://github.com/karyl-chan/karyl-chan/commit/67d6b72f7973b554df1e82cd42803b97ec8447b7))
+* **bot:** machine-managed toggles, provisioning docs and e2e ([dd6f5f7](https://github.com/karyl-chan/karyl-chan/commit/dd6f5f7801420652a7aefcf67d90d9402adaf2dd))
+* **bot:** plugins can declare a cookie session an admin grants ([4f64ac9](https://github.com/karyl-chan/karyl-chan/commit/4f64ac9842b4044198c41000439709167e1670e0))
+* **bot:** provisioning API /api/provision/v1 and machine-managed flag (WIP) ([6b40859](https://github.com/karyl-chan/karyl-chan/commit/6b40859def2ab56112cac10b4a0d9b64d8bb2e58))
+* **bot:** the DM allowlist is saved with its behavior form ([8f07ca6](https://github.com/karyl-chan/karyl-chan/commit/8f07ca69d653de31a383d5ea11c4d6ae0a512041))
+* **bot:** the DM allowlist is saved with its behavior form ([ea4f6a0](https://github.com/karyl-chan/karyl-chan/commit/ea4f6a0221e29d3b46d1f89ed9f488c4e78b0153))
+* provisioning channel, plugin cookie session, service login and shared DNS lookup (ADP Work [#8](https://github.com/karyl-chan/karyl-chan/issues/8)) ([61cc420](https://github.com/karyl-chan/karyl-chan/commit/61cc420f170c7bbfcc96fbf8e5953b89c86e759f))
+
+
+### Bug Fixes
+
+* **bot:** make preflight pass in a fresh worktree on Windows ([bb6177b](https://github.com/karyl-chan/karyl-chan/commit/bb6177be66763c599c83d4956078e1609d14844c))
+* **deps:** bump vite to 6.4.6 for CVE-2026-140097 ([47c3888](https://github.com/karyl-chan/karyl-chan/commit/47c3888eb4d4c181f0b710c88d47274fa849380a))
+* **deps:** bump vite to 6.4.6 for CVE-2026-140097 ([f89ec1b](https://github.com/karyl-chan/karyl-chan/commit/f89ec1b5701c468fe4d52e50839a91ab8cc91161))
+* make build and tests pass on Windows runners (ADP [#13](https://github.com/karyl-chan/karyl-chan/issues/13)) ([7b2831e](https://github.com/karyl-chan/karyl-chan/commit/7b2831e7e5646c4c947f79a14892c2c2a495efe8))
+* plugin template login behind the bot proxy, onReady JSON bodies and SDK publish wait (ADP [#21](https://github.com/karyl-chan/karyl-chan/issues/21), [#22](https://github.com/karyl-chan/karyl-chan/issues/22), [#23](https://github.com/karyl-chan/karyl-chan/issues/23)) ([073ee1a](https://github.com/karyl-chan/karyl-chan/commit/073ee1aac84c88262b18d20baebae160f980102b))
+
 ## [2.2.0](https://github.com/karyl-chan/karyl-chan/compare/bot-v2.1.0...bot-v2.2.0) (2026-11-19)
 
 
