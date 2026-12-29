@@ -9,6 +9,7 @@
 - [服務必須做到的事](#服務必須做到的事)
 - [登入:`createServiceLogin`](#登入createservicelogin)
 - [Session 不能靠 cookie](#session-不能靠-cookie)
+- [自訂 route 的 request body](#自訂-route-的-request-body)
 - [環境變數一覽](#環境變數一覽)
 
 ## `karyl-service.json`
@@ -114,6 +115,36 @@ token 不要留在瀏覽器歷史、`Referer` 或 access log。
 
 前端的網址都寫**相對路徑**(`api/me`,不是 `/api/me`),經 proxy 時才會留在
 `/plugin/<key>/` 底下。
+
+## 自訂 route 的 request body
+
+在 `onReady(server)` 裡註冊的 route 用 Fastify 的預設 body parser:
+`Content-Type: application/json` 的請求，`request.body` 就是解析好的物件，
+route 的 `schema.body` 驗證照常運作。解析不了的 JSON(或 JSON 型別卻沒有
+body)由 Fastify 回 400,不會進到 handler。
+
+```ts
+onReady: async (server) => {
+  server.post(
+    "/api/notes",
+    { schema: { body: { type: "object", required: ["text"], properties: { text: { type: "string" } } } } },
+    async (request) => {
+      const { text } = request.body as { text: string };
+      // ...
+    },
+  );
+},
+```
+
+SDK 自己的 dispatch route(`/commands`、`/components`、`/modals`、
+`/behavior-actions`、`/_kc/lifecycle`、`/events`)放在另一個 encapsulated
+scope,只有那裡把 JSON 保留成原始字串，用原文驗 HMAC;這不影響
+`onReady` 的 route。在 `onReady` 裡自己註冊 `application/json` 的
+content-type parser 也會照 Fastify 的規則套用到你的 route。
+
+SDK 1.2.0 和更早的版本,`onReady` 的 route 拿到的是原始字串。照
+`typeof request.body === "string" ? JSON.parse(request.body) : request.body`
+寫的既有程式兩種情況都能用，不必改。
 
 ## 環境變數一覽
 
