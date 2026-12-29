@@ -64,6 +64,39 @@ describe('UserItem', () => {
         expect(w.emitted('click')).toHaveLength(1);
     });
 
+    it('keeps the list around the row, with its attributes on the list, as a row', () => {
+        const w = mount(UserItem, { props: { name: 'Alice', interactive: true }, attrs: { 'aria-label': 'Alice' } });
+        expect(w.element.tagName).toBe('DIV');
+        expect(w.classes()).toEqual(['list', 'list-interactive']);
+        expect(w.attributes('aria-label')).toBe('Alice');
+        expect(w.find('button.list-row').attributes('aria-label')).toBeUndefined();
+    });
+
+    it('is the button itself as a trigger, with its attributes and the row inside it', async () => {
+        const w = mount(UserItem, {
+            props: { name: 'Alice', subtitle: '@alice', userId: '1', as: 'trigger', active: true },
+            attrs: { 'aria-label': 'Account', class: 'mine' }
+        });
+        const button = w.element as HTMLButtonElement;
+        expect(button.tagName).toBe('BUTTON');
+        expect(button.type).toBe('button');
+        expect(w.classes()).toEqual(['list', 'list-interactive', 'karyl-user-item-trigger', 'mine']);
+        expect(w.attributes('aria-label')).toBe('Account');
+        expect(w.attributes('data-user-id')).toBe('1');
+        const row = w.find('.list-row');
+        expect(row.element.tagName).toBe('SPAN');
+        expect(row.attributes('aria-current')).toBeUndefined();
+        expect(row.find('.list-title').text()).toBe('Alice');
+        expect(row.find('.list-description').text()).toBe('@alice');
+
+        await w.trigger('click');
+        expect(w.emitted('click')).toHaveLength(1);
+
+        await w.setProps({ disabled: true });
+        expect(button.disabled).toBe(true);
+        expect(row.attributes('aria-disabled')).toBe('true');
+    });
+
     it('puts the bot badge at the end of the row, before the trailing slot', () => {
         const w = mount(UserItem, { props: { name: 'Karyl', isBot: true }, slots: { trailing: '2m' } });
         expect(w.find('.list-title').text()).toBe('Karyl');
