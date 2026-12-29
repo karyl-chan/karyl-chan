@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.10.0](https://github.com/karyl-chan/karyl-chan/compare/ui-v0.9.0...ui-v0.10.0) (2026-12-29)
+
+
+### Features
+
+* **ui:** add AppCollapsible, a folding block with count and alert badges ([5ff88b5](https://github.com/karyl-chan/karyl-chan/commit/5ff88b574a38665e58900d6dbb74625c692ef569))
+* **ui:** add AppContextMenu, a menu that opens at the pointer or an element ([b58272d](https://github.com/karyl-chan/karyl-chan/commit/b58272d1787855a07423faa9ce2a0a9145bd50d6))
+* **ui:** add AppCopyButton, an icon-only copy button that says so beside it ([658d1f6](https://github.com/karyl-chan/karyl-chan/commit/658d1f674fddbe855d1b51e5ad2290ede400ffc6))
+* **ui:** add AppDisabledReason to say why a button is disabled ([fe75edb](https://github.com/karyl-chan/karyl-chan/commit/fe75edb16b468dca770fb881a4c03d4eae6083ac))
+* **ui:** add AppErrorNotice, an error that stays in place with a next step and folded details ([4982981](https://github.com/karyl-chan/karyl-chan/commit/498298177445b868f84a6beab388bec975c3aa2d))
+* **ui:** add AppHelpTip, a ? button that opens an explanation ([fa29107](https://github.com/karyl-chan/karyl-chan/commit/fa29107448fb27956e2f5b36267b555d84930c17))
+* **ui:** add AppHoverCard for hover and focus previews ([ecff8fe](https://github.com/karyl-chan/karyl-chan/commit/ecff8fe2b1972372fe49ad18fda762310f6ce5da))
+* **ui:** add AppPendingFiles, AppAttachmentList and AppImageLightbox ([d8407bb](https://github.com/karyl-chan/karyl-chan/commit/d8407bbbbb130d5ea933d0c0e19e209951692699))
+* **ui:** disabled reason, help tip, hover card, error notice, attachments, collapsible, copy button and context menu (ADP Work [#861](https://github.com/karyl-chan/karyl-chan/issues/861)) ([097a7f4](https://github.com/karyl-chan/karyl-chan/commit/097a7f4b22fbbf8dd999de6817c81d8c94695bc1))
+* **ui:** let UserItem be the trigger of AppMenu and AppPopover ([0ac487c](https://github.com/karyl-chan/karyl-chan/commit/0ac487cccc3207aecbe6339023232f62c72f7aa4)), closes [#841](https://github.com/karyl-chan/karyl-chan/issues/841)
+
 ## [0.9.0](https://github.com/karyl-chan/karyl-chan/compare/ui-v0.8.0...ui-v0.9.0) (2026-12-27)
 
 
