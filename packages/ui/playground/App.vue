@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import {
+    AppContextMenu,
     AppErrorNotice,
     AppHelpTip,
     AppItemCard,
@@ -56,6 +57,10 @@ const channels: SelectOption<number>[] = [
     { value: 4, label: 'Lounge', group: 'Voice' },
     { value: 5, label: 'Music', group: 'Voice' }
 ];
+
+const contextRows = ref<HTMLElement | null>(null);
+const contextRow = ref('');
+const contextChosen = ref('');
 
 const tab = ref('general');
 const sub = ref('profile');
@@ -267,6 +272,25 @@ async function askDelete() {
             <AppPopover v-model:open="pointOpen" :reference-el="point">
                 <p class="pg-pop">At the pointer.</p>
             </AppPopover>
+            <ul ref="contextRows" class="list list-interactive pg-context-rows" aria-label="Context menu rows">
+                <li v-for="row in ['Alpha', 'Beta', 'Gamma']" :key="row" class="list-row" :data-row="row" tabindex="0">
+                    {{ row }}: right-click, long-press, ContextMenu or Shift+F10
+                </li>
+            </ul>
+            <AppContextMenu
+                :target="contextRows"
+                on="[data-row]"
+                aria-label="Row actions"
+                drawer-title="Row actions"
+                @open="contextRow = $event.dataset.row ?? ''"
+            >
+                <button type="button" class="menu-item" role="menuitem" @click="contextChosen = `Rename ${contextRow}`">Rename</button>
+                <button type="button" class="menu-item" role="menuitem" @click="contextChosen = `Duplicate ${contextRow}`">Duplicate</button>
+                <button type="button" class="menu-item" role="menuitem" disabled>Archive</button>
+                <hr class="menu-separator">
+                <button type="button" class="menu-item menu-item-danger" role="menuitem" @click="contextChosen = `Delete ${contextRow}`">Delete</button>
+            </AppContextMenu>
+            <p class="pg-context-chosen">{{ contextChosen || 'Nothing chosen yet' }}</p>
         </section>
 
         <section class="pg-section">

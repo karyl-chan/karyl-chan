@@ -34,7 +34,8 @@ karyl-chan 的 bot 前端與各 plugin webui 共用的 Vue UI。外觀與元件�
 | 確認「要不要做」 | `useConfirm()` 的 `await confirm({...})`；需要載入中、錯誤訊息時用 `AppConfirmDialog` | 自己組 dialog + 兩個按鈕 |
 | 點按鈕出現的浮層（分享、小表單、篩選） | `AppPopover`（`#trigger` slot） | `<div popover class="popover">` |
 | 標題旁「這是怎麼運作的」說明 | `AppHelpTip`（`label` + 內文 slot） | 自己組 `AppPopover` + `?` 按鈕 |
-| 在指標位置出現的浮層（右鍵選單、選取文字後的工具列） | `AppPopover` + `referenceEl`（用 `createVirtualElementFromEvent(event)` 建立） | 自己算座標的 `position: fixed` 浮層 |
+| 右鍵選單（取代瀏覽器的右鍵選單；長按、ContextMenu 鍵、Shift+F10 也會開） | `AppContextMenu`（`target` + `on`，或自己呼叫 `openAt(event)`），項目同 `AppMenu` | `<div popover class="menu menu-context">` + 自己掛 `contextMenu()`、`AppPopover` 加自己寫的方向鍵 |
+| 在指標位置出現的浮層（選取文字後的工具列） | `AppPopover` + `referenceEl`（用 `createVirtualElementFromEvent(event)` 建立） | 自己算座標的 `position: fixed` 浮層 |
 | 滑過或聚焦連結時的預覽（票、使用者的摘要卡） | `AppHoverCard`（`#trigger` slot；多個觸發元素共用一張、或 `v-html` 內容用 `delegateRoot` + `delegateSelector`） | `<div popover="hint" class="popover">` + 自己寫 `interestfor` |
 | 一個按鈕後面的幾個動作 | `AppMenu`，項目寫 `<button class="menu-item" role="menuitem">` | `<div popover class="menu">` |
 | 從清單選一個值（可搜尋也是） | `AppSelectField`（`filter` 開啟搜尋） | `combobox` / `listbox` 標記、自製下拉 |
@@ -42,7 +43,7 @@ karyl-chan 的 bot 前端與各 plugin webui 共用的 Vue UI。外觀與元件�
 
 為什麼一定要用包裝：
 
-- **手機自動改成底部 sheet。**`AppModal`、`AppPopover`、`AppMenu`、`AppSelectField` 在手機寬度會變成可以往下滑
+- **手機自動改成底部 sheet。**`AppModal`、`AppPopover`、`AppMenu`、`AppContextMenu`、`AppSelectField` 在手機寬度會變成可以往下滑
   關閉的底部 sheet，內容與桌面版相同。直接寫標記的話，手機上會是一個置中的小彈窗或貼在按鈕旁的浮層。
 - **開關狀態和 Vue 同步。**`AppModal` 的 `visible`：Esc、點背景、往下滑都只發出 `close`，關不關由呼叫端決定
   （例如表單還沒存就不關），`visible` 一直是 true 就不會關。`AppPopover` 的 `v-model:open`：點外面或按 Esc
@@ -117,6 +118,7 @@ async function remove() {
 | `AppModal` | 受控彈窗（`visible` + `@close`）；手機自動改成可下滑關閉的底部 sheet |
 | `useConfirm` / `AppConfirmDialog` | `await confirm({...})` 回傳 `true` / `false`；不需要在根部放任何元件 |
 | `AppPopover` / `AppMenu` | 錨定在觸發元素上的浮層與選單；手機改底部 sheet |
+| `AppContextMenu` | 右鍵選單：在指標位置或元素中間開的 `menu`，有選單的鍵盤操作，關閉後焦點回到原元素；手機改底部 sheet；見下方「右鍵選單」 |
 | `AppHoverCard` | 滑過與聚焦時的預覽（`popover="hint"` + `interestfor`）；見下方「滑過預覽」 |
 | `AppHelpTip` | 標題旁的圓形 `?` 按鈕，點開是「這是怎麼運作的」說明（內文放 slot）；`label` 是說明的對象，用於按鈕的無障礙名稱（預設 `Help: <label>`，換語言用 `buttonLabel`）與手機 sheet 的標題 |
 | `AppSelectField` | 下拉欄位（原生 select；`filter` 時可搜尋），支援 `label`、`hint`、`error`、`hideLabel`；選項的 `note` 是接在標籤後面的次要標註，不列入搜尋 |
@@ -146,6 +148,37 @@ async function remove() {
     <button type="button" class="menu-item" role="menuitem" @click="signOut">登出</button>
 </AppMenu>
 ```
+
+### 右鍵選單
+
+`AppContextMenu` 取代瀏覽器的右鍵選單。桌面是 Master UI 的 `menu menu-context`，開在指標的位置，碰到視窗邊緣會往內翻；
+鍵盤開（ContextMenu 鍵、Shift+F10）時開在元素中間。打開後焦點移到第一個項目，方向鍵、Home、End、打字找項目都是
+Master UI menu behavior 的操作；Esc、Tab、點外面或選了項目就關閉，焦點回到開選單的元素。手機寬度改成底部 sheet。
+
+一份選單給清單的每一列用：`target` 是清單，`on` 是列的 selector。右鍵、長按（iOS 也可以）、ContextMenu 鍵、Shift+F10
+都會開，列以外的地方保留瀏覽器自己的選單。列要能取得焦點（`tabindex="0"` 或本身是連結、按鈕）才收得到按鍵。
+開給哪一列由 `@open` 與 slot 的 `item` 告訴你。
+
+```vue
+<ul ref="list">
+    <li v-for="row in rows" :key="row.id" :data-id="row.id" tabindex="0">{{ row.name }}</li>
+</ul>
+<AppContextMenu :target="list" on="[data-id]" aria-label="這一列的動作" drawer-title="這一列" @open="current = $event.dataset.id">
+    <button type="button" class="menu-item" role="menuitem" @click="rename(current)">重新命名</button>
+    <hr class="menu-separator">
+    <button type="button" class="menu-item menu-item-danger" role="menuitem" @click="remove(current)">刪除</button>
+</AppContextMenu>
+```
+
+已經有自己的 `@contextmenu` 或按鍵處理時，改呼叫 exposed 的 `openAt(event, element?)`：有座標的滑鼠事件開在指標位置，
+鍵盤事件或鍵盤觸發的 `contextmenu`（沒有座標）開在 `element`（預設是事件的 `currentTarget`）中間。
+
+```vue
+<a :href="url" @contextmenu="menu.openAt($event)">…</a>
+<AppContextMenu ref="menu" aria-label="對話">…</AppContextMenu>
+```
+
+選了項目時，選單會先關、焦點先回到原元素，才執行項目自己的 `@click`，所以項目打開的對話框能保有它取得的焦點。
 
 各元件的 props 寫在原始碼開頭的註解裡（`src/components/*.vue`）。
 
@@ -188,7 +221,7 @@ async function remove() {
 | --- | --- |
 | `dialog`（含手機的 `dialog-sheet`） | `AppModal`、`useConfirm` / `AppConfirmDialog` |
 | `popover` | `AppPopover`；`popover="hint"` 的滑過預覽用 `AppHoverCard` |
-| `menu` | `AppMenu` |
+| `menu` | `AppMenu`；`menu-context`（右鍵選單）用 `AppContextMenu` |
 | `select`、`combobox`、`listbox`（表單裡選一個值） | `AppSelectField` |
 | `toast` | `AppToast` + `useToastStore` |
 | `alert` 顯示錯誤（`alert-danger`） | `AppErrorNotice` |
@@ -272,7 +305,7 @@ import TrashIcon from '@master/icons-vue/native/16/soft/trash';
 | --- | --- |
 | 必要 | `command`、`calendar`、`kanban`、`sortable`、`tags`、`editable`、`otp`、`stepper`、`wheel`、`dial`、`splitter`、`compare`、`cropper`、`signature`、`color-picker`、`gradient`、`panel`、`cascader`、`transfer`、`copy`、`hold`、`pan-zoom` |
 | 選用（沒有也能用，有了才有鍵盤操作等加強） | `tree`、`toolbar`、`chart`、`carousel`、`gantt`、`schedule`、`player`、`transcript`、`avatar`、`range`、`vote`、`table`、`navbar`、`password`、`suggest`、`emoji`、`qr`、`barcode`、`scroll-area`（`role="log"`）… |
-| 已由包裝元件處理，**不要自己掛** | `menu`（`AppMenu`）、`combobox` / `listbox`（`AppSelectField`）、`drawer`（`AppModal` 的手機 sheet）、`toast`（`AppToast`）、`tabs`（`AppTabs` 自帶分頁的鍵盤操作） |
+| 已由包裝元件處理，**不要自己掛** | `menu`（`AppMenu`）、`contextMenu`（`AppContextMenu`）、`combobox` / `listbox`（`AppSelectField`）、`drawer`（`AppModal` 的手機 sheet）、`toast`（`AppToast`）、`tabs`（`AppTabs` 自帶分頁的鍵盤操作） |
 
 在 Vue 裡用 `useBehavior` 掛上，元素出現時自動掛、元件卸載時自動卸：
 

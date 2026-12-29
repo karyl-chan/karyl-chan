@@ -24,6 +24,7 @@ export {
 
 // ── Components ───────────────────────────────────────────────────────────
 export { default as AppConfirmDialog } from "./components/AppConfirmDialog.vue";
+export { default as AppContextMenu } from "./components/AppContextMenu.vue";
 export { default as AppErrorNotice } from "./components/AppErrorNotice.vue";
 export { default as AppHelpTip } from "./components/AppHelpTip.vue";
 export { default as AppHoverCard } from "./components/AppHoverCard.vue";
