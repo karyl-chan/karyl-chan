@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import {
     AppAttachmentList,
     AppContextMenu,
     AppCopyButton,
+    AppDisabledReason,
     AppErrorNotice,
     AppHelpTip,
     AppItemCard,
@@ -35,6 +36,9 @@ import KanbanDemo from './KanbanDemo.vue';
 
 const { colorScheme, setColorScheme } = useColorScheme();
 const toast = useToastStore();
+
+const checksRunning = ref(true);
+const mergeBlocker = computed(() => (checksRunning.value ? 'Checks are still running.' : ''));
 const { confirm } = useConfirm();
 
 // A 1×1 PNG, as a picked file and as a sent attachment.
@@ -175,6 +179,12 @@ async function askDelete() {
                 <label class="pg-inline"><input type="checkbox" class="switch" checked> Switch</label>
                 <label class="pg-inline"><input type="checkbox" class="checkbox" checked> Checkbox</label>
                 <label class="pg-inline"><input type="radio" class="radio" name="pg-radio" checked> Radio</label>
+            </Cluster>
+            <Cluster gap="md">
+                <AppDisabledReason :reason="mergeBlocker" v-slot="{ describedby }">
+                    <button type="button" class="btn btn-primary" :disabled="!!mergeBlocker" :aria-describedby="describedby">Merge</button>
+                </AppDisabledReason>
+                <label class="pg-inline"><input v-model="checksRunning" type="checkbox" class="switch"> Checks running</label>
             </Cluster>
             <progress class="progress" value="40" max="100" aria-label="Progress"></progress>
             <p>Text with a <a class="link" href="#">link</a> and <kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">K</kbd>.</p>

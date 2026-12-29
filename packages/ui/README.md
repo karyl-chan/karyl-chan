@@ -125,6 +125,7 @@ async function remove() {
 | `AppTextField` / `AppTextArea` | 文字欄位，label、hint、error 都有無障礙關聯 |
 | `AppTabs` / `AppTabsRouted` | 兩層分頁；手機放不下時橫向捲動，選中的分頁會保持在畫面內；`AppTabsRouted` 會同步到網址 |
 | `AppToast` + `useToastStore` | 通知；app 根部放一個 `<AppToast />` |
+| `AppDisabledReason` | 停用的按鈕旁顯示為什麼不能按（次要文字，以 `aria-describedby` 關聯） |
 | `AppCopyButton` | 只有圖示的複製鈕（`value` + `label`；按鈕名稱預設 `Copy <label>`，換語言用 `buttonLabel`）：按下後圖示短暫換成勾，旁邊的 `role="status"` 說「已複製」或沒複製的原因，3 秒後清空，同一句再出現也會再播報；值含控制字元（換行、escape sequence）時不複製，免得貼到終端機執行和畫面不同的東西。各句字樣用 `copiedMessage`、`failedMessage`、`emptyMessage`、`controlCharactersMessage` 換；判斷邏輯另外匯出為 `copyRefusal` |
 | `AppErrorNotice` | 留在原地的錯誤提示：一句原因（`message`）、下一步放 `#actions`（一個 `btn btn-xs` 或連結）、伺服器原文收合在 `detail`（切換字樣 `detailsLabel`，預設 "Details"）；toast 會自己消失、放不了按鈕，需要下一步的錯誤用這個 |
 | `AppItemCard` | 可展開的設定卡片 |
@@ -143,6 +144,16 @@ async function remove() {
 <AppTextField v-model="url" label="PR 網址" hint="或這個 repo 的 #12">
     <template #append><button type="submit" class="btn">連結</button></template>
 </AppTextField>
+```
+
+按鈕停用時用 `AppDisabledReason` 寫出原因，不要用 `title` 或 tooltip：停用的按鈕不在焦點順序裡，鍵盤與觸控使用者看不到
+tooltip，`title` 也不保證會顯示。`reason` 有值時原因以次要文字顯示在按鈕旁，slot 的 `describedby` 交給按鈕的
+`aria-describedby`；`reason` 為空時什麼都不顯示。忙碌中（有 spinner）或原因已經寫在旁邊時不必再加。
+
+```vue
+<AppDisabledReason :reason="blocker" v-slot="{ describedby }">
+    <button type="button" class="btn" :disabled="!!blocker" :aria-describedby="describedby">合併</button>
+</AppDisabledReason>
 ```
 
 ```vue
