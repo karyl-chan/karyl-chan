@@ -132,6 +132,16 @@ async function remove() {
 </AppTextField>
 ```
 
+`AppPopover` / `AppMenu` 的 `#trigger` 會把 `aria-haspopup`、`aria-expanded` 與錨點放在 slot 的第一個元素上，所以觸發元素要是按鈕本身。
+要用目前使用者（頭像、名稱）當觸發鈕時，用 `UserItem` 的 `as="trigger"`：根元素就是按鈕，傳給它的屬性（例如 `aria-label`）也落在按鈕上。
+
+```vue
+<AppMenu aria-label="帳號">
+    <template #trigger><UserItem as="trigger" :name="me.name" :avatar-url="me.avatar" aria-label="帳號選單" /></template>
+    <button type="button" class="menu-item" role="menuitem" @click="signOut">登出</button>
+</AppMenu>
+```
+
 各元件的 props 寫在原始碼開頭的註解裡（`src/components/*.vue`）。
 
 ## 直接使用 Master UI 元件
