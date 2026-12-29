@@ -33,14 +33,17 @@ karyl-chan 的 bot 前端與各 plugin webui 共用的 Vue UI。外觀與元件�
 | 彈窗、表單對話框 | `AppModal` | `<dialog class="dialog">` |
 | 確認「要不要做」 | `useConfirm()` 的 `await confirm({...})`；需要載入中、錯誤訊息時用 `AppConfirmDialog` | 自己組 dialog + 兩個按鈕 |
 | 點按鈕出現的浮層（分享、小表單、篩選） | `AppPopover`（`#trigger` slot） | `<div popover class="popover">` |
-| 在指標位置出現的浮層（右鍵選單、選取文字後的工具列） | `AppPopover` + `referenceEl`（用 `createVirtualElementFromEvent(event)` 建立） | 自己算座標的 `position: fixed` 浮層 |
+| 標題旁「這是怎麼運作的」說明 | `AppHelpTip`（`label` + 內文 slot） | 自己組 `AppPopover` + `?` 按鈕 |
+| 右鍵選單（取代瀏覽器的右鍵選單；長按、ContextMenu 鍵、Shift+F10 也會開） | `AppContextMenu`（`target` + `on`，或自己呼叫 `openAt(event)`），項目同 `AppMenu` | `<div popover class="menu menu-context">` + 自己掛 `contextMenu()`、`AppPopover` 加自己寫的方向鍵 |
+| 在指標位置出現的浮層（選取文字後的工具列） | `AppPopover` + `referenceEl`（用 `createVirtualElementFromEvent(event)` 建立） | 自己算座標的 `position: fixed` 浮層 |
+| 滑過或聚焦連結時的預覽（票、使用者的摘要卡） | `AppHoverCard`（`#trigger` slot；多個觸發元素共用一張、或 `v-html` 內容用 `delegateRoot` + `delegateSelector`） | `<div popover="hint" class="popover">` + 自己寫 `interestfor` |
 | 一個按鈕後面的幾個動作 | `AppMenu`，項目寫 `<button class="menu-item" role="menuitem">` | `<div popover class="menu">` |
 | 從清單選一個值（可搜尋也是） | `AppSelectField`（`filter` 開啟搜尋） | `combobox` / `listbox` 標記、自製下拉 |
 | 操作完成的通知 | `useToastStore().show(...)`，根部放一個 `<AppToast />` | `toast-region` 標記 |
 
 為什麼一定要用包裝：
 
-- **手機自動改成底部 sheet。**`AppModal`、`AppPopover`、`AppMenu`、`AppSelectField` 在手機寬度會變成可以往下滑
+- **手機自動改成底部 sheet。**`AppModal`、`AppPopover`、`AppMenu`、`AppContextMenu`、`AppSelectField` 在手機寬度會變成可以往下滑
   關閉的底部 sheet，內容與桌面版相同。直接寫標記的話，手機上會是一個置中的小彈窗或貼在按鈕旁的浮層。
 - **開關狀態和 Vue 同步。**`AppModal` 的 `visible`：Esc、點背景、往下滑都只發出 `close`，關不關由呼叫端決定
   （例如表單還沒存就不關），`visible` 一直是 true 就不會關。`AppPopover` 的 `v-model:open`：點外面或按 Esc
@@ -57,7 +60,7 @@ Master UI 有、但本套件還沒有包的彈出元件，才直接寫標記：
 | --- | --- | --- |
 | `tooltip` | `interestfor` + `<div popover="hint" class="tooltip">`，不需要 script | 只能補充按鈕名稱，不能取代 `aria-label`；手機沒有 hover，不要把必要資訊只放在 tooltip |
 | `coachmark` | 照合約標記 | 手機上不會變成 sheet |
-| `lightbox` | `<dialog class="lightbox">` | 同上；開關請自己同步 Vue 狀態 |
+| `lightbox` | 單張圖片放大看請用 `AppImageLightbox`；一組圖片輪播才寫 `<dialog class="lightbox">` | 同上；開關請自己同步 Vue 狀態 |
 | `command`（指令面板） | `<dialog class="dialog command">` + `command` behavior | 同上 |
 
 這些如果在專案裡會用到第二次以上，請在本套件新增包裝元件，而不是在各頁各寫一份。
@@ -115,12 +118,23 @@ async function remove() {
 | `AppModal` | 受控彈窗（`visible` + `@close`）；手機自動改成可下滑關閉的底部 sheet |
 | `useConfirm` / `AppConfirmDialog` | `await confirm({...})` 回傳 `true` / `false`；不需要在根部放任何元件 |
 | `AppPopover` / `AppMenu` | 錨定在觸發元素上的浮層與選單；手機改底部 sheet |
+| `AppContextMenu` | 右鍵選單：在指標位置或元素中間開的 `menu`，有選單的鍵盤操作，關閉後焦點回到原元素；手機改底部 sheet；見下方「右鍵選單」 |
+| `AppHoverCard` | 滑過與聚焦時的預覽（`popover="hint"` + `interestfor`）；見下方「滑過預覽」 |
+| `AppHelpTip` | 標題旁的圓形 `?` 按鈕，點開是「這是怎麼運作的」說明（內文放 slot）；`label` 是說明的對象，用於按鈕的無障礙名稱（預設 `Help: <label>`，換語言用 `buttonLabel`）與手機 sheet 的標題 |
 | `AppSelectField` | 下拉欄位（原生 select；`filter` 時可搜尋），支援 `label`、`hint`、`error`、`hideLabel`；選項的 `note` 是接在標籤後面的次要標註，不列入搜尋 |
 | `AppTextField` / `AppTextArea` | 文字欄位，label、hint、error 都有無障礙關聯 |
 | `AppTabs` / `AppTabsRouted` | 兩層分頁；手機放不下時橫向捲動，選中的分頁會保持在畫面內；`AppTabsRouted` 會同步到網址 |
 | `AppToast` + `useToastStore` | 通知；app 根部放一個 `<AppToast />` |
+| `AppDisabledReason` | 停用的按鈕旁顯示為什麼不能按（次要文字，以 `aria-describedby` 關聯） |
+| `AppCopyButton` | 只有圖示的複製鈕（`value` + `label`；按鈕名稱預設 `Copy <label>`，換語言用 `buttonLabel`）：按下後圖示短暫換成勾，旁邊的 `role="status"` 說「已複製」或沒複製的原因，3 秒後清空，同一句再出現也會再播報；值含控制字元（換行、escape sequence）時不複製，免得貼到終端機執行和畫面不同的東西。各句字樣用 `copiedMessage`、`failedMessage`、`emptyMessage`、`controlCharactersMessage` 換；判斷邏輯另外匯出為 `copyRefusal` |
+| `AppErrorNotice` | 留在原地的錯誤提示：一句原因（`message`）、下一步放 `#actions`（一個 `btn btn-xs` 或連結）、伺服器原文收合在 `detail`（切換字樣 `detailsLabel`，預設 "Details"）；toast 會自己消失、放不了按鈕，需要下一步的錯誤用這個 |
 | `AppItemCard` | 可展開的設定卡片 |
+| `AppCollapsible` | 可收合的區塊（側欄清單、資訊面板）：標題列是按鈕，收合時顯示 `count` 與 `alert` 徽章，`#end` 放標題列尾端的動作，`storageKey` 記住開合，`reveal()` 展開並把焦點移到標題列 |
 | `UserAvatar` / `UserCard` / `UserItem` / `UnreadPill` | Discord 使用者顯示 |
+| `AppPendingFiles` | 選了還沒送出的檔案：圖片是縮圖（本機 object URL，檔案離開清單或元件卸載時釋放），其他檔案是名稱與大小；各有移除鈕（`@remove(index)`）。放在 composer 裡時給它 `class="composer-attachments"` |
+| `AppAttachmentList` | 已送出的附件（`items: AttachmentItem[]`）：`image` 的是縮圖，按下看大圖；其他檔案一列一個，名稱就是下載連結。`url` / `downloadUrl` 由使用端提供；`removable` + `busyId` 是移除鈕；`flag` 或 `#flag` slot 是旁邊的徽章 |
+| `AppImageLightbox` | 一張圖片放大看（`visible` + `@close`，用 `AppModal` 做的）；預設 slot 是圖片下方的說明 |
+| `formatFileSize` | 檔案大小的文字（`3.4 KB`、`4.2 MB`） |
 | `useColorScheme` | 深淺色切換（`light` / `dark` / `system`），寫在 `<html data-theme>` |
 
 欄位旁邊要放按鈕時用 `#append`（`AppTextField`、`AppTextArea`、`AppSelectField` 都有），不要自己用 `Cluster` 排：按鈕會和
@@ -132,7 +146,124 @@ async function remove() {
 </AppTextField>
 ```
 
+按鈕停用時用 `AppDisabledReason` 寫出原因，不要用 `title` 或 tooltip：停用的按鈕不在焦點順序裡，鍵盤與觸控使用者看不到
+tooltip，`title` 也不保證會顯示。`reason` 有值時原因以次要文字顯示在按鈕旁，slot 的 `describedby` 交給按鈕的
+`aria-describedby`；`reason` 為空時什麼都不顯示。忙碌中（有 spinner）或原因已經寫在旁邊時不必再加。
+
+```vue
+<AppDisabledReason :reason="blocker" v-slot="{ describedby }">
+    <button type="button" class="btn" :disabled="!!blocker" :aria-describedby="describedby">合併</button>
+</AppDisabledReason>
+```
+
+```vue
+<AppCollapsible ref="tickets" title="工作票" :count="items.length" :alert="waiting"
+    :alert-label="(n) => `${n} 件等你處理`" storage-key="sidebar.tickets" :level="3">
+    <template #end><RouterLink to="/tickets">全部</RouterLink></template>
+    <ul class="list">…</ul>
+</AppCollapsible>
+```
+
+`count` / `alert` 只在收合時出現；徽章的無障礙名稱預設是英文（`5 items`、`1 waiting for you`），用 `countLabel` /
+`alertLabel` 傳入函式改寫。localStorage 被封鎖時，開合只在這次頁面內有效。展開時內容淡入、箭頭翻轉（120ms），
+`prefers-reduced-motion` 時都不播放。
+
+`AppPopover` / `AppMenu` 的 `#trigger` 會把 `aria-haspopup`、`aria-expanded` 與錨點放在 slot 的第一個元素上，所以觸發元素要是按鈕本身。
+要用目前使用者（頭像、名稱）當觸發鈕時，用 `UserItem` 的 `as="trigger"`：根元素就是按鈕，傳給它的屬性（例如 `aria-label`）也落在按鈕上。
+
+```vue
+<AppMenu aria-label="帳號">
+    <template #trigger><UserItem as="trigger" :name="me.name" :avatar-url="me.avatar" aria-label="帳號選單" /></template>
+    <button type="button" class="menu-item" role="menuitem" @click="signOut">登出</button>
+</AppMenu>
+```
+
+附件的文字預設是英文（`Remove …`、`View image …`），中文介面用 `label`、`removeLabel`、`viewLabel` 等 props 換掉：
+
+```vue
+<form class="composer">
+    <AppPendingFiles
+        class="composer-attachments"
+        :files="files"
+        label="要附上的檔案"
+        :view-label="(name) => `查看圖片 ${name}`"
+        :remove-label="(name) => `移除 ${name}`"
+        close-label="關閉"
+        @remove="(i) => files.splice(i, 1)"
+    />
+    <textarea class="composer-field" aria-label="訊息"></textarea>
+    …
+</form>
+
+<AppAttachmentList :items="attachments.map((a) => ({
+    id: a.id, name: a.name, size: a.size, image: a.kind === 'image',
+    url: `/files/${a.id}`, downloadUrl: `/files/${a.id}?download=1`,
+}))" />
+```
+
+### 右鍵選單
+
+`AppContextMenu` 取代瀏覽器的右鍵選單。桌面是 Master UI 的 `menu menu-context`，開在指標的位置，碰到視窗邊緣會往內翻；
+鍵盤開（ContextMenu 鍵、Shift+F10）時開在元素中間。打開後焦點移到第一個項目，方向鍵、Home、End、打字找項目都是
+Master UI menu behavior 的操作；Esc、Tab、點外面或選了項目就關閉，焦點回到開選單的元素。手機寬度改成底部 sheet。
+
+一份選單給清單的每一列用：`target` 是清單，`on` 是列的 selector。右鍵、長按（iOS 也可以）、ContextMenu 鍵、Shift+F10
+都會開，列以外的地方保留瀏覽器自己的選單。列要能取得焦點（`tabindex="0"` 或本身是連結、按鈕）才收得到按鍵。
+開給哪一列由 `@open` 與 slot 的 `item` 告訴你。
+
+```vue
+<ul ref="list">
+    <li v-for="row in rows" :key="row.id" :data-id="row.id" tabindex="0">{{ row.name }}</li>
+</ul>
+<AppContextMenu :target="list" on="[data-id]" aria-label="這一列的動作" drawer-title="這一列" @open="current = $event.dataset.id">
+    <button type="button" class="menu-item" role="menuitem" @click="rename(current)">重新命名</button>
+    <hr class="menu-separator">
+    <button type="button" class="menu-item menu-item-danger" role="menuitem" @click="remove(current)">刪除</button>
+</AppContextMenu>
+```
+
+已經有自己的 `@contextmenu` 或按鍵處理時，改呼叫 exposed 的 `openAt(event, element?)`：有座標的滑鼠事件開在指標位置，
+鍵盤事件或鍵盤觸發的 `contextmenu`（沒有座標）開在 `element`（預設是事件的 `currentTarget`）中間。
+
+```vue
+<a :href="url" @contextmenu="menu.openAt($event)">…</a>
+<AppContextMenu ref="menu" aria-label="對話">…</AppContextMenu>
+```
+
+選了項目時，選單會先關、焦點先回到原元素，才執行項目自己的 `@click`，所以項目打開的對話框能保有它取得的焦點。
+
 各元件的 props 寫在原始碼開頭的註解裡（`src/components/*.vue`）。
+
+### 滑過預覽（`AppHoverCard`）
+
+連結或按鈕在滑鼠滑過、鍵盤聚焦時顯示的預覽卡，例如票號 chip 滑過時顯示標題與狀態。用的是 Master UI `popover` 合約的
+`popover="hint"` + 觸發元素上的 `interestfor`（interest invokers），由瀏覽器開關，不需要 script；觸控螢幕上是長按。
+
+```vue
+<AppHoverCard>
+    <template #trigger><a :href="url" class="chip">#{{ ticket.number }}</a></template>
+    <strong>{{ ticket.title }}</strong>
+    <p>{{ ticket.state }}</p>
+</AppHoverCard>
+```
+
+- **觸發元素要能自己運作。**`#trigger` 的第一個元素會被加上 `interestfor`，它必須是 `<a href>` 或 `<button>`。
+  預覽只能是補充：不支援 interest invokers 的瀏覽器不會出現預覽，手機上也沒有 hover，所以不要把必要資訊或操作只放在預覽裡。
+- **一張預覽給很多觸發元素共用**（清單、`v-html` 的 Markdown）：給 `delegateRoot`（容器元素）與 `delegateSelector`，
+  容器底下符合的元素都會被加上 `interestfor`，之後換掉的內容也會。default slot 的 `trigger` 是目前指標或焦點所在的那一個
+  （在瀏覽器顯示預覽之前就更新），依它渲染內容。只有一個在別處的觸發元素時用 `referenceEl`。
+
+  ```vue
+  <div ref="body" v-html="html" />
+  <AppHoverCard :delegate-root="body" delegate-selector="a[data-ref]">
+      <template #default="{ trigger }"><RefSummary v-if="trigger" :ref-id="trigger.dataset.ref" /></template>
+  </AppHoverCard>
+  ```
+
+- **`fallback`**：瀏覽器沒有 interest invokers 時，改用指標（滑鼠、筆；不含觸控，點一下仍然只是跟著連結走）與焦點事件，
+  在 `openDelay`（預設 500 ms）後呼叫 `showPopover()`、離開 `closeDelay`（預設 250 ms）後 `hidePopover()`，Esc 也會關。
+  指標從觸發元素移進預覽時不會關。不開的話照 Master UI 合約，這種瀏覽器就不顯示預覽。
+- `placement` 與 `AppPopover` 相同；`show`（帶觸發元素）、`hide` 事件；`hide()` 可以立即關掉。
 
 ## 直接使用 Master UI 元件
 
@@ -141,13 +272,18 @@ async function remove() {
 | Master UI 元件 | 用這個 |
 | --- | --- |
 | `dialog`（含手機的 `dialog-sheet`） | `AppModal`、`useConfirm` / `AppConfirmDialog` |
-| `popover` | `AppPopover` |
-| `menu` | `AppMenu` |
+| `popover` | `AppPopover`；`popover="hint"` 的滑過預覽用 `AppHoverCard` |
+| `menu` | `AppMenu`；`menu-context`（右鍵選單）用 `AppContextMenu` |
 | `select`、`combobox`、`listbox`（表單裡選一個值） | `AppSelectField` |
 | `toast` | `AppToast` + `useToastStore` |
+| `alert` 顯示錯誤（`alert-danger`） | `AppErrorNotice` |
+| `copy` 複製一個值（分支、路徑、commit） | `AppCopyButton`（拒絕含控制字元的值，狀態看得見） |
 | `tabs`、`segmented` 當作頁內分頁（`role="tablist"`） | `AppTabs` / `AppTabsRouted` |
 | `field` + `input` / `textarea` | `AppTextField` / `AppTextArea` |
 | `avatar` 顯示 Discord 使用者 | `UserAvatar` / `UserItem` / `UserCard` |
+| `accordion` 當作會收合的區塊（標題列要放數量、提醒或其他動作，或要記住開合） | `AppCollapsible`（一列列在原地展開的清單仍用 `accordion` / `AppItemCard`） |
+| `composer-attachments` 裡的待送檔案 | `AppPendingFiles` |
+| 單張圖片的 `lightbox` | `AppImageLightbox` |
 
 （換頁用的連結式分頁不是 tablist，可以直接寫 `<nav>` 裡的 `tabs` + `RouterLink` 與 `aria-current="page"`。）
 
@@ -225,7 +361,7 @@ import TrashIcon from '@master/icons-vue/native/16/soft/trash';
 | --- | --- |
 | 必要 | `command`、`calendar`、`kanban`、`sortable`、`tags`、`editable`、`otp`、`stepper`、`wheel`、`dial`、`splitter`、`compare`、`cropper`、`signature`、`color-picker`、`gradient`、`panel`、`cascader`、`transfer`、`copy`、`hold`、`pan-zoom` |
 | 選用（沒有也能用，有了才有鍵盤操作等加強） | `tree`、`toolbar`、`chart`、`carousel`、`gantt`、`schedule`、`player`、`transcript`、`avatar`、`range`、`vote`、`table`、`navbar`、`password`、`suggest`、`emoji`、`qr`、`barcode`、`scroll-area`（`role="log"`）… |
-| 已由包裝元件處理，**不要自己掛** | `menu`（`AppMenu`）、`combobox` / `listbox`（`AppSelectField`）、`drawer`（`AppModal` 的手機 sheet）、`toast`（`AppToast`）、`tabs`（`AppTabs` 自帶分頁的鍵盤操作） |
+| 已由包裝元件處理，**不要自己掛** | `menu`（`AppMenu`）、`contextMenu`（`AppContextMenu`）、`combobox` / `listbox`（`AppSelectField`）、`drawer`（`AppModal` 的手機 sheet）、`toast`（`AppToast`）、`tabs`（`AppTabs` 自帶分頁的鍵盤操作） |
 
 在 Vue 裡用 `useBehavior` 掛上，元素出現時自動掛、元件卸載時自動卸：
 

@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { defineComponent, h, nextTick, ref } from 'vue';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import AppPopover from './AppPopover.vue';
+import UserItem from './UserItem.vue';
 import { createVirtualElement } from '../lib/anchor';
 import { isPopoverOpen } from '../lib/top-layer';
 
@@ -71,6 +72,30 @@ describe('AppPopover', () => {
         await trig.trigger('click');
         await nextTick();
         expect(trig.attributes('aria-expanded')).toBe('true');
+    });
+
+    it('takes a UserItem trigger: the button is marked, anchored and keeps the attributes given to it', async () => {
+        const w = mountTracked(AppPopover, {
+            attachTo: document.body,
+            slots: {
+                trigger: () => h(UserItem, { as: 'trigger', name: 'Alice', 'aria-label': 'Account' }),
+                default: () => h('p', 'profile body')
+            }
+        });
+        await nextTick();
+        const button = w.find('button.karyl-user-item-trigger');
+        expect(button.attributes('aria-label')).toBe('Account');
+        expect(button.attributes('aria-haspopup')).toBe('dialog');
+        expect(button.attributes('aria-expanded')).toBe('false');
+
+        await button.trigger('click');
+        await nextTick();
+        const el = popover('profile body');
+        expect(isPopoverOpen(el)).toBe(true);
+        expect(button.attributes('aria-expanded')).toBe('true');
+        const anchorName = (button.element as HTMLElement).style.getPropertyValue('anchor-name');
+        expect(anchorName).toMatch(/^--karyl-anchor-/);
+        expect(el.style.getPropertyValue('position-anchor')).toBe(anchorName);
     });
 
     it('keeps an aria-haspopup the trigger brings', async () => {

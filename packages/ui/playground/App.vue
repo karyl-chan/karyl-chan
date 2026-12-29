@@ -1,9 +1,16 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import {
+    AppAttachmentList,
+    AppContextMenu,
+    AppCopyButton,
+    AppDisabledReason,
+    AppErrorNotice,
+    AppHelpTip,
     AppItemCard,
     AppMenu,
     AppModal,
+    AppPendingFiles,
     AppPopover,
     AppSelectField,
     AppTabs,
@@ -20,6 +27,7 @@ import {
     useColorScheme,
     useConfirm,
     useToastStore,
+    type AttachmentItem,
     type SelectOption,
     type TabDef,
     type VirtualElement
@@ -28,7 +36,33 @@ import KanbanDemo from './KanbanDemo.vue';
 
 const { colorScheme, setColorScheme } = useColorScheme();
 const toast = useToastStore();
+
+const checksRunning = ref(true);
+const mergeBlocker = computed(() => (checksRunning.value ? 'Checks are still running.' : ''));
 const { confirm } = useConfirm();
+
+// A 1×1 PNG, as a picked file and as a sent attachment.
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+const pngBytes = Uint8Array.from(atob(PNG.split(',')[1]!), (c) => c.charCodeAt(0));
+const pending = ref<File[]>([
+    new File([pngBytes], 'screen.png', { type: 'image/png' }),
+    new File([new Uint8Array(48213)], 'bundle-with-a-rather-long-name-2026-12-10.zip', { type: 'application/zip' }),
+    new File(['TypeError'], 'error.log', { type: 'text/plain' })
+]);
+const attachments = ref<AttachmentItem[]>([
+    { id: 'a1', name: 'screen.png', size: 1200, url: PNG, image: true },
+    { id: 'a2', name: 'chart.png', size: 3400, url: PNG, image: true, flag: 'Too large', flagTitle: 'Too large to read' },
+    { id: 'a3', name: 'bundle-with-a-rather-long-name-that-keeps-going-2026-12-10.zip', size: 48213, url: '#a3', flag: 'Unreadable' },
+    { id: 'a4', name: 'error.log', size: 9, url: '#a4' }
+]);
+const removingAttachment = ref<string | null>(null);
+function removeAttachment(id: string) {
+    removingAttachment.value = id;
+    setTimeout(() => {
+        attachments.value = attachments.value.filter((a) => a.id !== id);
+        removingAttachment.value = null;
+    }, 600);
+}
 
 const name = ref('');
 const notes = ref('');
@@ -54,6 +88,10 @@ const channels: SelectOption<number>[] = [
     { value: 4, label: 'Lounge', group: 'Voice' },
     { value: 5, label: 'Music', group: 'Voice' }
 ];
+
+const contextRows = ref<HTMLElement | null>(null);
+const contextRow = ref('');
+const contextChosen = ref('');
 
 const tab = ref('general');
 const sub = ref('profile');
@@ -142,6 +180,12 @@ async function askDelete() {
                 <label class="pg-inline"><input type="checkbox" class="checkbox" checked> Checkbox</label>
                 <label class="pg-inline"><input type="radio" class="radio" name="pg-radio" checked> Radio</label>
             </Cluster>
+            <Cluster gap="md">
+                <AppDisabledReason :reason="mergeBlocker" v-slot="{ describedby }">
+                    <button type="button" class="btn btn-primary" :disabled="!!mergeBlocker" :aria-describedby="describedby">Merge</button>
+                </AppDisabledReason>
+                <label class="pg-inline"><input v-model="checksRunning" type="checkbox" class="switch"> Checks running</label>
+            </Cluster>
             <progress class="progress" value="40" max="100" aria-label="Progress"></progress>
             <p>Text with a <a class="link" href="#">link</a> and <kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">K</kbd>.</p>
         </section>
@@ -214,7 +258,41 @@ async function askDelete() {
         </section>
 
         <section class="pg-section">
-            <h2>Overlays</h2>
+            <h2>Copy buttons</h2>
+            <Stack gap="xs">
+                <Cluster gap="xs"><code>adp/12-schema</code><AppCopyButton value="adp/12-schema" label="branch" /></Cluster>
+                <Cluster gap="xs"><code>D:\adp\worktrees\12</code><AppCopyButton value="D:\adp\worktrees\12" label="path" button-label="複製路徑" copied-message="已複製" /></Cluster>
+                <Cluster gap="xs"><code>a&#9166;rm -rf /</code><AppCopyButton :value="'a\nrm -rf /'" label="command" /></Cluster>
+            </Stack>
+        </section>
+
+        <section class="pg-section">
+            <h2>Error notices</h2>
+            <Stack gap="xs">
+                <AppErrorNotice
+                    message="Your session has expired. Reload the page to sign in again."
+                    detail="401 Unauthorized&#10;code: SESSION_EXPIRED&#10;request: GET /api/guilds/123456789012345678/behaviors"
+                >
+                    <template #actions>
+                        <button type="button" class="btn btn-xs">Reload</button>
+                    </template>
+                </AppErrorNotice>
+                <AppErrorNotice
+                    title="Could not load the rules"
+                    message="The bot has no permission to read this channel. Grant it in the server settings."
+                    detail="DiscordAPIError[50001]: Missing Access"
+                    details-label="Technical details"
+                >
+                    <template #actions>
+                        <a href="#" class="btn btn-xs">Open settings</a>
+                    </template>
+                </AppErrorNotice>
+                <AppErrorNotice message="Something went wrong." />
+            </Stack>
+        </section>
+
+        <section class="pg-section">
+            <h2>Overlays <AppHelpTip label="Overlays">Each overlay is anchored to its trigger on a wide screen and becomes a bottom sheet on a phone.</AppHelpTip></h2>
             <Cluster gap="xs">
                 <button type="button" class="btn" @click="modalOpen = true">Open modal</button>
                 <button type="button" class="btn" @click="askDelete">Confirm</button>
@@ -240,6 +318,37 @@ async function askDelete() {
             <AppPopover v-model:open="pointOpen" :reference-el="point">
                 <p class="pg-pop">At the pointer.</p>
             </AppPopover>
+            <ul ref="contextRows" class="list list-interactive pg-context-rows" aria-label="Context menu rows">
+                <li v-for="row in ['Alpha', 'Beta', 'Gamma']" :key="row" class="list-row" :data-row="row" tabindex="0">
+                    {{ row }}: right-click, long-press, ContextMenu or Shift+F10
+                </li>
+            </ul>
+            <AppContextMenu
+                :target="contextRows"
+                on="[data-row]"
+                aria-label="Row actions"
+                drawer-title="Row actions"
+                @open="contextRow = $event.dataset.row ?? ''"
+            >
+                <button type="button" class="menu-item" role="menuitem" @click="contextChosen = `Rename ${contextRow}`">Rename</button>
+                <button type="button" class="menu-item" role="menuitem" @click="contextChosen = `Duplicate ${contextRow}`">Duplicate</button>
+                <button type="button" class="menu-item" role="menuitem" disabled>Archive</button>
+                <hr class="menu-separator">
+                <button type="button" class="menu-item menu-item-danger" role="menuitem" @click="contextChosen = `Delete ${contextRow}`">Delete</button>
+            </AppContextMenu>
+            <p class="pg-context-chosen">{{ contextChosen || 'Nothing chosen yet' }}</p>
+        </section>
+
+        <section class="pg-section" data-testid="pg-attachments">
+            <h2>Attachments</h2>
+            <form class="composer" @submit.prevent>
+                <AppPendingFiles class="composer-attachments" :files="pending" @remove="(i) => pending.splice(i, 1)" />
+                <textarea class="composer-field" aria-label="Message" placeholder="Write a message"></textarea>
+                <div class="composer-toolbar">
+                    <div class="composer-end"><button class="btn btn-primary btn-sm">Send</button></div>
+                </div>
+            </form>
+            <AppAttachmentList :items="attachments" removable :busy-id="removingAttachment" @remove="removeAttachment" />
         </section>
 
         <section class="pg-section">
@@ -262,6 +371,13 @@ async function askDelete() {
                         <UserItem name="Kokkoro" subtitle="Disabled row" interactive disabled />
                     </div>
                     <UserItem name="Static row" subtitle="Not interactive" />
+                    <AppMenu aria-label="Account">
+                        <template #trigger>
+                            <UserItem as="trigger" name="Pecorine" subtitle="Account menu" aria-label="Account menu" />
+                        </template>
+                        <button type="button" class="menu-item" role="menuitem">Profile</button>
+                        <button type="button" class="menu-item menu-item-danger" role="menuitem">Sign out</button>
+                    </AppMenu>
                 </Stack>
                 <UserCard name="Karyl" nickname="Karyl-chan" username="karyl" is-bot :accent-color="0x5865f2">
                     <template #facts>
