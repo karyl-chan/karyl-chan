@@ -25,6 +25,7 @@ export {
 // ── Components ───────────────────────────────────────────────────────────
 export { default as AppCollapsible } from "./components/AppCollapsible.vue";
 export { default as AppConfirmDialog } from "./components/AppConfirmDialog.vue";
+export { default as AppContextMenu } from "./components/AppContextMenu.vue";
 export { default as AppCopyButton } from "./components/AppCopyButton.vue";
 export { default as AppErrorNotice } from "./components/AppErrorNotice.vue";
 export { default as AppHelpTip } from "./components/AppHelpTip.vue";
