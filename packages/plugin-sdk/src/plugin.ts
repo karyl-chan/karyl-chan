@@ -440,6 +440,12 @@ export interface PluginConfig {
   /**
    * Optional hook called once the SDK has wired its routes but BEFORE
    * `server.listen()`. Use this to register additional Fastify routes.
+   *
+   * Routes added here use Fastify's default body parsing: an
+   * `application/json` body arrives in `request.body` as the parsed
+   * object and `schema.body` validation works. Only the SDK's own
+   * dispatch routes (an encapsulated scope) keep the raw string for
+   * HMAC verification.
    */
   onReady?: (server: FastifyInstance) => void | Promise<void>;
 
