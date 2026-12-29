@@ -8,6 +8,16 @@
  * a `list-interactive` list (a rounded target that answers the pointer); `active` marks the current one
  * (`aria-current`), drawn as a raised sheet.
  *
+ * `as="trigger"` makes the button itself the root, with nothing around it, for the `#trigger` slot of
+ * AppMenu or AppPopover (an account menu opened from the current user): they mark and anchor the slot's first
+ * element, and attributes given to UserItem land on it as well. The button carries `list list-interactive`, the row
+ * inside it, so it reads as an interactive row. `interactive` and `active` do not apply to it.
+ *
+ *   <AppMenu>
+ *     <template #trigger><UserItem as="trigger" :name="me.name" :avatar-url="me.avatar" aria-label="Account" /></template>
+ *     …
+ *   </AppMenu>
+ *
  * karyl's own part: the avatar animates on hover by default (Discord's DM list); `avatarAnimate` overrides it.
  * The pointer anywhere on the row animates the avatar, not only over the picture.
  */
@@ -33,6 +43,11 @@ const props = withDefaults(defineProps<{
     disabled?: boolean;
     /** The row is a button. */
     interactive?: boolean;
+    /**
+     * `row` (default): a row in its own `list`. `trigger`: the root is the button, nothing around it, for the
+     * `#trigger` slot of AppMenu or AppPopover.
+     */
+    as?: 'row' | 'trigger';
 }>(), {
     userId: undefined,
     avatarUrl: null,
@@ -43,7 +58,8 @@ const props = withDefaults(defineProps<{
     avatarAnimate: 'hover',
     active: false,
     disabled: false,
-    interactive: false
+    interactive: false,
+    as: 'row'
 });
 
 const emit = defineEmits<{
@@ -57,7 +73,9 @@ defineSlots<{
 }>();
 
 const hover = ref(false);
-const tag = computed(() => (props.interactive ? 'button' : 'div'));
+const trigger = computed(() => props.as === 'trigger');
+/** The row: the button itself, a plain row, or the row inside the trigger's button (a span, as a button holds no div). */
+const tag = computed(() => (trigger.value ? 'span' : props.interactive ? 'button' : 'div'));
 
 function onClick(event: MouseEvent) {
     if (!props.disabled) emit('click', event);
@@ -65,18 +83,24 @@ function onClick(event: MouseEvent) {
 </script>
 
 <template>
-    <div :class="['list', { 'list-interactive': interactive || active }]">
+    <component
+        :is="trigger ? 'button' : 'div'"
+        :class="['list', { 'list-interactive': trigger || interactive || active, 'karyl-user-item-trigger': trigger }]"
+        :type="trigger ? 'button' : undefined"
+        :disabled="trigger && disabled ? true : undefined"
+        :data-user-id="trigger ? userId : undefined"
+        @mouseenter="hover = true"
+        @mouseleave="hover = false"
+        @click="onClick"
+    >
         <component
             :is="tag"
             class="list-row"
-            :type="interactive ? 'button' : undefined"
-            :disabled="interactive && disabled ? true : undefined"
-            :aria-disabled="!interactive && disabled ? 'true' : undefined"
-            :aria-current="active ? 'true' : undefined"
-            :data-user-id="userId"
-            @mouseenter="hover = true"
-            @mouseleave="hover = false"
-            @click="onClick"
+            :type="tag === 'button' ? 'button' : undefined"
+            :disabled="tag === 'button' && disabled ? true : undefined"
+            :aria-disabled="tag !== 'button' && disabled ? 'true' : undefined"
+            :aria-current="active && !trigger ? 'true' : undefined"
+            :data-user-id="trigger ? undefined : userId"
         >
             <UserAvatar
                 class="list-media"
@@ -97,5 +121,36 @@ function onClick(event: MouseEvent) {
                 <slot name="trailing" />
             </span>
         </component>
-    </div>
+    </component>
 </template>
+
+<style scoped>
+/*
+ * The trigger: the button is the list and the row is inside it, so Master UI's interactive row draws it (its
+ * pointer tone, press and corner). The button gives up its own face; the focus ring goes on the row, where the
+ * row's corner is.
+ */
+.karyl-user-item-trigger {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+    font-feature-settings: inherit;
+    text-align: start;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    &:focus-visible {
+        outline: none;
+    }
+
+    &:focus-visible > .list-row {
+        outline: 2px solid var(--color-focus);
+        outline-offset: -2px;
+    }
+
+    &:disabled {
+        cursor: not-allowed;
+    }
+}
+</style>
