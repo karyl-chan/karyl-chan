@@ -26,6 +26,7 @@ export {
 export { default as AppConfirmDialog } from "./components/AppConfirmDialog.vue";
 export { default as AppErrorNotice } from "./components/AppErrorNotice.vue";
 export { default as AppHelpTip } from "./components/AppHelpTip.vue";
+export { default as AppHoverCard } from "./components/AppHoverCard.vue";
 export { default as AppItemCard } from "./components/AppItemCard.vue";
 export type { AccentBarTone } from "./components/AppItemCard.vue";
 export { default as AppMenu } from "./components/AppMenu.vue";
