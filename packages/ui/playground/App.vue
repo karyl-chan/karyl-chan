@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import {
+    AppAttachmentList,
     AppItemCard,
     AppMenu,
     AppModal,
+    AppPendingFiles,
     AppPopover,
     AppSelectField,
     AppTabs,
@@ -20,6 +22,7 @@ import {
     useColorScheme,
     useConfirm,
     useToastStore,
+    type AttachmentItem,
     type SelectOption,
     type TabDef,
     type VirtualElement
@@ -29,6 +32,29 @@ import KanbanDemo from './KanbanDemo.vue';
 const { colorScheme, setColorScheme } = useColorScheme();
 const toast = useToastStore();
 const { confirm } = useConfirm();
+
+// A 1×1 PNG, as a picked file and as a sent attachment.
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+const pngBytes = Uint8Array.from(atob(PNG.split(',')[1]!), (c) => c.charCodeAt(0));
+const pending = ref<File[]>([
+    new File([pngBytes], 'screen.png', { type: 'image/png' }),
+    new File([new Uint8Array(48213)], 'bundle-with-a-rather-long-name-2026-12-10.zip', { type: 'application/zip' }),
+    new File(['TypeError'], 'error.log', { type: 'text/plain' })
+]);
+const attachments = ref<AttachmentItem[]>([
+    { id: 'a1', name: 'screen.png', size: 1200, url: PNG, image: true },
+    { id: 'a2', name: 'chart.png', size: 3400, url: PNG, image: true, flag: 'Too large', flagTitle: 'Too large to read' },
+    { id: 'a3', name: 'bundle-with-a-rather-long-name-that-keeps-going-2026-12-10.zip', size: 48213, url: '#a3', flag: 'Unreadable' },
+    { id: 'a4', name: 'error.log', size: 9, url: '#a4' }
+]);
+const removingAttachment = ref<string | null>(null);
+function removeAttachment(id: string) {
+    removingAttachment.value = id;
+    setTimeout(() => {
+        attachments.value = attachments.value.filter((a) => a.id !== id);
+        removingAttachment.value = null;
+    }, 600);
+}
 
 const name = ref('');
 const notes = ref('');
@@ -240,6 +266,18 @@ async function askDelete() {
             <AppPopover v-model:open="pointOpen" :reference-el="point">
                 <p class="pg-pop">At the pointer.</p>
             </AppPopover>
+        </section>
+
+        <section class="pg-section" data-testid="pg-attachments">
+            <h2>Attachments</h2>
+            <form class="composer" @submit.prevent>
+                <AppPendingFiles class="composer-attachments" :files="pending" @remove="(i) => pending.splice(i, 1)" />
+                <textarea class="composer-field" aria-label="Message" placeholder="Write a message"></textarea>
+                <div class="composer-toolbar">
+                    <div class="composer-end"><button class="btn btn-primary btn-sm">Send</button></div>
+                </div>
+            </form>
+            <AppAttachmentList :items="attachments" removable :busy-id="removingAttachment" @remove="removeAttachment" />
         </section>
 
         <section class="pg-section">

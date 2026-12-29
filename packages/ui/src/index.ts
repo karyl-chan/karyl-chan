@@ -23,11 +23,15 @@ export {
 } from "./lib/space";
 
 // ── Components ───────────────────────────────────────────────────────────
+export { default as AppAttachmentList } from "./components/AppAttachmentList.vue";
+export type { AttachmentItem } from "./components/AppAttachmentList.vue";
 export { default as AppConfirmDialog } from "./components/AppConfirmDialog.vue";
+export { default as AppImageLightbox } from "./components/AppImageLightbox.vue";
 export { default as AppItemCard } from "./components/AppItemCard.vue";
 export type { AccentBarTone } from "./components/AppItemCard.vue";
 export { default as AppMenu } from "./components/AppMenu.vue";
 export { default as AppModal } from "./components/AppModal.vue";
+export { default as AppPendingFiles } from "./components/AppPendingFiles.vue";
 export { default as AppPopover } from "./components/AppPopover.vue";
 export { default as AppSelectField } from "./components/AppSelectField.vue";
 export type { SelectOption } from "./components/AppSelectField.vue";
@@ -51,6 +55,11 @@ export {
   isAnimatedBanner,
   animatedAvatarUrl,
 } from "./lib/avatar";
+export {
+  formatFileSize,
+  isPreviewableImage,
+  PREVIEWABLE_IMAGE_TYPES,
+} from "./lib/files";
 export {
   createVirtualElement,
   createVirtualElementFromEvent,
