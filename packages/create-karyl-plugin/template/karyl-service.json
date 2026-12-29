@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "port": 3000,
   "health": "/health",
-  "login": { "name": "__PLUGIN_NAME__", "redirectPath": "/auth/karyl" },
+  "login": { "name": "__PLUGIN_NAME__", "redirectPath": "/auth/karyl", "access": "owners" },
   "needs": { "postgres": false, "redis": false, "volumes": ["data"] },
   "secrets": ["SESSION_SECRET"],
   "env": { "NODE_ENV": "production" },
