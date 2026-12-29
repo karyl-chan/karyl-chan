@@ -713,11 +713,6 @@ export function createPluginServer(opts: PluginServerOptions): FastifyInstance {
       state,
     });
   };
-  server.addContentTypeParser(
-    "application/json",
-    { parseAs: "string" },
-    (_req, body, done) => done(null, body),
-  );
   server.get("/health", async () => ({ status: "ok" }));
 
   server.get("/health/ready", async (_request, reply) => {
@@ -753,797 +748,811 @@ export function createPluginServer(opts: PluginServerOptions): FastifyInstance {
     };
   });
 
-  // Discord-side event dispatch. Only mounted when the plugin declared
-  // at least one entry in `eventHandlers`. HMAC-verified with the same
-  // dispatch key as /commands, /components, /modals, /_kc/lifecycle —
-  // the bot signs every outbound event POST with this key.
-  //
-  // The SDK owns this route so plugins don't re-implement HMAC
-  // verification per-plugin. Older plugins (e.g. xiangqi) used to
-  // mount their own /events; a future transport swap (e.g. Redis
-  // Streams) stays opaque from the plugin side as long as handlers
-  // live here.
-  if (opts.hasEventHandlers && opts.dispatchEvent) {
-    server.post(
-      "/events",
-      async (request: FastifyRequest, reply: FastifyReply) => {
-        const signingKey = opts.getDispatchHmacKey?.() ?? null;
-        if (!signingKey) return refuseUnregistered(request, reply);
-        const rawBody = typeof request.body === "string" ? request.body : "";
-        const auth = verifyDispatchAuth(request, rawBody, signingKey);
-        if (!auth.ok) return reply.code(401).send({ error: auth.reason });
-        const notReady = refuseNotReady(request, reply);
-        if (notReady) return notReady;
-        let payload: { type: unknown; data?: unknown };
-        try {
-          payload = JSON.parse(rawBody);
-        } catch {
-          return reply.code(400).send({ error: "invalid JSON" });
-        }
-        if (typeof payload.type !== "string" || payload.type.length === 0) {
-          return reply.code(400).send({ error: "missing event type" });
-        }
-        // ACK before running the handler so the bot's per-event
-        // dispatch timeout (~5 s) never bites a slow handler. Handler
-        // errors are caught and surfaced via `ctx.log` only.
-        reply.code(204).send();
-        try {
-          await opts.dispatchEvent!(payload.type, payload.data ?? {});
-        } catch (err) {
-          server.log.error({ err, type: payload.type }, "event handler threw");
-        }
-      },
+  // Every bot-dispatched route lives in this encapsulated scope, and only
+  // here is `application/json` kept as the raw string: the HMAC is
+  // computed over the exact bytes the bot sent, so the body must not be
+  // re-serialised before verifyDispatchAuth. Routes a plugin adds in
+  // `onReady` sit on the root instance and get Fastify's default JSON
+  // parser (`request.body` is the parsed object, body schemas work).
+  void server.register(async (dispatch) => {
+    dispatch.addContentTypeParser(
+      "application/json",
+      { parseAs: "string" },
+      (_req, body, done) => done(null, body),
     );
-  }
 
-  // Lifecycle dispatch. Only mounted when the plugin declared onEnable
-  // or onDisable. HMAC-verified like /commands and /components — the
-  // bot signs every POST with the per-plugin dispatch key.
-  if (opts.hasLifecycleHandler && opts.dispatchLifecycle) {
-    server.post(
-      "/_kc/lifecycle",
-      async (request: FastifyRequest, reply: FastifyReply) => {
-        const signingKey = opts.getDispatchHmacKey?.() ?? null;
-        if (!signingKey) return refuseUnregistered(request, reply);
-        const rawBody = typeof request.body === "string" ? request.body : "";
-        const auth = verifyDispatchAuth(request, rawBody, signingKey);
-        if (!auth.ok) return reply.code(401).send({ error: auth.reason });
-        const notReady = refuseNotReady(request, reply);
-        if (notReady) return notReady;
-        let payload: { type: unknown; data?: unknown };
-        try {
-          payload = JSON.parse(rawBody);
-        } catch {
-          return reply.code(400).send({ error: "invalid JSON" });
-        }
-        if (typeof payload.type !== "string") {
-          return reply.code(400).send({ error: "missing event type" });
-        }
-        try {
-          await opts.dispatchLifecycle!(payload.type, payload.data ?? {});
-        } catch (err) {
-          // Lifecycle hooks throwing shouldn't cause the bot to retry
-          // (the toggle has already happened on the bot side). Log
-          // and 200 — operators see the throw in admin event log via
-          // the plugin's botEventLog flushing.
-          server.log.error({ err, type: payload.type }, "lifecycle hook threw");
-        }
-        return { ok: true };
-      },
-    );
-  }
-
-  // ── 軌三：plugin command dispatch（HMAC 驗證）────────────────────────────
-  server.post(
-    "/commands/:commandName",
-    async (
-      request: FastifyRequest<{ Params: { commandName: string } }>,
-      reply: FastifyReply,
-    ) => {
-      const signingKey = opts.getDispatchHmacKey?.() ?? null;
-      if (!signingKey) return refuseUnregistered(request, reply);
-      const rawBody = typeof request.body === "string" ? request.body : "";
-      const auth = verifyDispatchAuth(request, rawBody, signingKey);
-      if (!auth.ok) return reply.code(401).send({ error: auth.reason });
-      const notReady = refuseNotReady(request, reply);
-      if (notReady) return notReady;
-
-      let payload: InteractionPayload;
-      try {
-        payload = JSON.parse(rawBody) as InteractionPayload;
-      } catch {
-        return reply.code(400).send({ error: "invalid JSON" });
-      }
-
-      if (request.params.commandName !== payload.command_name) {
-        return reply.code(400).send({ error: "command_name mismatch" });
-      }
-
-      if (!payload.user || typeof payload.user.id !== "string") {
-        return reply.code(400).send({ error: "missing user.id" });
-      }
-
-      const token = opts.getToken();
-      if (!token) return reply.code(200).send({ ok: true });
-      reply.code(204).send();
-
-      const entry = commandMap.get(payload.command_name);
-      if (!entry) {
-        // Command arrived but no handler is registered for it. The
-        // most likely cause is a manifest/code drift: the manifest
-        // declared the command but `definePluginCommand` was never
-        // called for it (or the name in `pluginCommands` doesn't
-        // match the manifest).
-        server.log.error(
-          { commandName: payload.command_name },
-          "command dispatched but no handler registered — manifest/code drift",
-        );
-        // We can't know from here whether the bot deferred. Try to
-        // surface the message via interactions.respond:
-        //  - regular command: bot deferred → user sees the message
-        //  - modal:true command: bot didn't defer → call 404s,
-        //    callBotRpc logs warn, user sees Discord's generic
-        //    "interaction failed". Either way the SDK error log
-        //    above is the canonical signal for the operator.
-        await respondToInteraction(
-          server.log,
-          opts.botUrl,
-          token,
-          payload.interaction_token,
-          `⚠ Unknown command \`${payload.command_name}\``,
-          false,
-          undefined,
-        );
-        return;
-      }
-      const {
-        handler,
-        modal: commandIsModal,
-        defaultEphemeral: commandDefaultEphemeral,
-      } = entry;
-
-      // (payload.member?.capabilities ?? []) is provably string[]
-      // here — the outer ?? + Array.filter type-narrows cleanly. The
-      // previous form used `!` to override the null check, which is
-      // forward-compatible-unsafe (a refactor that loosens the
-      // ternary loses the safety net silently).
-      const capabilities = (payload.member?.capabilities ?? []).filter(
-        (c): c is string => typeof c === "string",
-      );
-
-      // Tracks whether the handler called ctx.sendModal — if so, the
-      // SDK skips the regular respondToInteraction call (Discord
-      // doesn't accept a follow-up reply after a modal response).
-      let modalSent = false;
-
-      const callRpc = (path: string, body?: unknown) =>
-        callBotRpc(server.log, opts.botUrl, token, path, body);
-      const rpc = createPluginRpc(callRpc);
-      const ctx: CommandContext = {
-        pluginKey: opts.pluginKey,
-        commandName: payload.command_name,
-        subCommandName: payload.sub_command_name,
-        options: readOpts(payload),
-        guildId: payload.guild_id,
-        channelId: payload.channel_id,
-        userId: payload.user.id,
-        userDisplayName:
-          payload.user.global_name || payload.user.username || payload.user.id,
-        capabilities,
-        hasCapability: (capKey: string): boolean =>
-          capabilities.includes("admin") ||
-          capabilities.includes(`plugin:${opts.pluginKey}:${capKey}`),
-        publicBaseUrl: opts.getPublicBaseUrl?.(),
-        interactionId: payload.interaction_id,
-        interactionToken: payload.interaction_token,
-        locale: payload.locale ?? null,
-        guildLocale: payload.guild_locale ?? null,
-        log: {
-          info: (msg, meta) => server.log.info(meta ?? {}, msg),
-          warn: (msg, meta) => server.log.warn(meta ?? {}, msg),
-          error: (msg, meta) => server.log.error(meta ?? {}, msg),
-        },
-        botRpc: callRpc,
-        discord: rpc.discord,
-        voice: rpc.voice,
-        me: rpc.me,
-        kv: rpc.kv,
-        auth: rpc.auth,
-        async sendModal(modal: ModalData): Promise<boolean> {
-          // The command must have declared `modal: true` in its
-          // manifest so the bot skipped its defer. If it did defer,
-          // this call will 4xx — Discord rejects modal-after-ack — and
-          // we surface that as `false`.
-          //
-          // We deliberately don't forward application_id; the bot has
-          // its own bot.application.id available and uses that for
-          // the REST callback. Forwarding a plugin-supplied id would
-          // suggest the bot honours it (it doesn't).
-          // callBotRpc resolves to an object on success and THROWS a
-          // BotRpcError on any non-2xx (it never returns null). The bot
-          // rejects a modal whose interaction already expired / was
-          // deferred with a 4xx — surface that as `false` (the documented
-          // contract) instead of letting it propagate as a throw, which
-          // would skip the handler's post-sendModal code AND log a
-          // misleading "command handler threw" error for an expected,
-          // recoverable case (common during a bot restart).
+    // Discord-side event dispatch. Only mounted when the plugin declared
+    // at least one entry in `eventHandlers`. HMAC-verified with the same
+    // dispatch key as /commands, /components, /modals, /_kc/lifecycle —
+    // the bot signs every outbound event POST with this key.
+    //
+    // The SDK owns this route so plugins don't re-implement HMAC
+    // verification per-plugin. Older plugins (e.g. xiangqi) used to
+    // mount their own /events; a future transport swap (e.g. Redis
+    // Streams) stays opaque from the plugin side as long as handlers
+    // live here.
+    if (opts.hasEventHandlers && opts.dispatchEvent) {
+      dispatch.post(
+        "/events",
+        async (request: FastifyRequest, reply: FastifyReply) => {
+          const signingKey = opts.getDispatchHmacKey?.() ?? null;
+          if (!signingKey) return refuseUnregistered(request, reply);
+          const rawBody = typeof request.body === "string" ? request.body : "";
+          const auth = verifyDispatchAuth(request, rawBody, signingKey);
+          if (!auth.ok) return reply.code(401).send({ error: auth.reason });
+          const notReady = refuseNotReady(request, reply);
+          if (notReady) return notReady;
+          let payload: { type: unknown; data?: unknown };
           try {
-            await callBotRpc(
+            payload = JSON.parse(rawBody);
+          } catch {
+            return reply.code(400).send({ error: "invalid JSON" });
+          }
+          if (typeof payload.type !== "string" || payload.type.length === 0) {
+            return reply.code(400).send({ error: "missing event type" });
+          }
+          // ACK before running the handler so the bot's per-event
+          // dispatch timeout (~5 s) never bites a slow handler. Handler
+          // errors are caught and surfaced via `ctx.log` only.
+          reply.code(204).send();
+          try {
+            await opts.dispatchEvent!(payload.type, payload.data ?? {});
+          } catch (err) {
+            server.log.error({ err, type: payload.type }, "event handler threw");
+          }
+        },
+      );
+    }
+
+    // Lifecycle dispatch. Only mounted when the plugin declared onEnable
+    // or onDisable. HMAC-verified like /commands and /components — the
+    // bot signs every POST with the per-plugin dispatch key.
+    if (opts.hasLifecycleHandler && opts.dispatchLifecycle) {
+      dispatch.post(
+        "/_kc/lifecycle",
+        async (request: FastifyRequest, reply: FastifyReply) => {
+          const signingKey = opts.getDispatchHmacKey?.() ?? null;
+          if (!signingKey) return refuseUnregistered(request, reply);
+          const rawBody = typeof request.body === "string" ? request.body : "";
+          const auth = verifyDispatchAuth(request, rawBody, signingKey);
+          if (!auth.ok) return reply.code(401).send({ error: auth.reason });
+          const notReady = refuseNotReady(request, reply);
+          if (notReady) return notReady;
+          let payload: { type: unknown; data?: unknown };
+          try {
+            payload = JSON.parse(rawBody);
+          } catch {
+            return reply.code(400).send({ error: "invalid JSON" });
+          }
+          if (typeof payload.type !== "string") {
+            return reply.code(400).send({ error: "missing event type" });
+          }
+          try {
+            await opts.dispatchLifecycle!(payload.type, payload.data ?? {});
+          } catch (err) {
+            // Lifecycle hooks throwing shouldn't cause the bot to retry
+            // (the toggle has already happened on the bot side). Log
+            // and 200 — operators see the throw in admin event log via
+            // the plugin's botEventLog flushing.
+            server.log.error({ err, type: payload.type }, "lifecycle hook threw");
+          }
+          return { ok: true };
+        },
+      );
+    }
+
+    // ── 軌三：plugin command dispatch（HMAC 驗證）────────────────────────────
+    dispatch.post(
+      "/commands/:commandName",
+      async (
+        request: FastifyRequest<{ Params: { commandName: string } }>,
+        reply: FastifyReply,
+      ) => {
+        const signingKey = opts.getDispatchHmacKey?.() ?? null;
+        if (!signingKey) return refuseUnregistered(request, reply);
+        const rawBody = typeof request.body === "string" ? request.body : "";
+        const auth = verifyDispatchAuth(request, rawBody, signingKey);
+        if (!auth.ok) return reply.code(401).send({ error: auth.reason });
+        const notReady = refuseNotReady(request, reply);
+        if (notReady) return notReady;
+
+        let payload: InteractionPayload;
+        try {
+          payload = JSON.parse(rawBody) as InteractionPayload;
+        } catch {
+          return reply.code(400).send({ error: "invalid JSON" });
+        }
+
+        if (request.params.commandName !== payload.command_name) {
+          return reply.code(400).send({ error: "command_name mismatch" });
+        }
+
+        if (!payload.user || typeof payload.user.id !== "string") {
+          return reply.code(400).send({ error: "missing user.id" });
+        }
+
+        const token = opts.getToken();
+        if (!token) return reply.code(200).send({ ok: true });
+        reply.code(204).send();
+
+        const entry = commandMap.get(payload.command_name);
+        if (!entry) {
+          // Command arrived but no handler is registered for it. The
+          // most likely cause is a manifest/code drift: the manifest
+          // declared the command but `definePluginCommand` was never
+          // called for it (or the name in `pluginCommands` doesn't
+          // match the manifest).
+          server.log.error(
+            { commandName: payload.command_name },
+            "command dispatched but no handler registered — manifest/code drift",
+          );
+          // We can't know from here whether the bot deferred. Try to
+          // surface the message via interactions.respond:
+          //  - regular command: bot deferred → user sees the message
+          //  - modal:true command: bot didn't defer → call 404s,
+          //    callBotRpc logs warn, user sees Discord's generic
+          //    "interaction failed". Either way the SDK error log
+          //    above is the canonical signal for the operator.
+          await respondToInteraction(
+            server.log,
+            opts.botUrl,
+            token,
+            payload.interaction_token,
+            `⚠ Unknown command \`${payload.command_name}\``,
+            false,
+            undefined,
+          );
+          return;
+        }
+        const {
+          handler,
+          modal: commandIsModal,
+          defaultEphemeral: commandDefaultEphemeral,
+        } = entry;
+
+        // (payload.member?.capabilities ?? []) is provably string[]
+        // here — the outer ?? + Array.filter type-narrows cleanly. The
+        // previous form used `!` to override the null check, which is
+        // forward-compatible-unsafe (a refactor that loosens the
+        // ternary loses the safety net silently).
+        const capabilities = (payload.member?.capabilities ?? []).filter(
+          (c): c is string => typeof c === "string",
+        );
+
+        // Tracks whether the handler called ctx.sendModal — if so, the
+        // SDK skips the regular respondToInteraction call (Discord
+        // doesn't accept a follow-up reply after a modal response).
+        let modalSent = false;
+
+        const callRpc = (path: string, body?: unknown) =>
+          callBotRpc(server.log, opts.botUrl, token, path, body);
+        const rpc = createPluginRpc(callRpc);
+        const ctx: CommandContext = {
+          pluginKey: opts.pluginKey,
+          commandName: payload.command_name,
+          subCommandName: payload.sub_command_name,
+          options: readOpts(payload),
+          guildId: payload.guild_id,
+          channelId: payload.channel_id,
+          userId: payload.user.id,
+          userDisplayName:
+            payload.user.global_name || payload.user.username || payload.user.id,
+          capabilities,
+          hasCapability: (capKey: string): boolean =>
+            capabilities.includes("admin") ||
+            capabilities.includes(`plugin:${opts.pluginKey}:${capKey}`),
+          publicBaseUrl: opts.getPublicBaseUrl?.(),
+          interactionId: payload.interaction_id,
+          interactionToken: payload.interaction_token,
+          locale: payload.locale ?? null,
+          guildLocale: payload.guild_locale ?? null,
+          log: {
+            info: (msg, meta) => server.log.info(meta ?? {}, msg),
+            warn: (msg, meta) => server.log.warn(meta ?? {}, msg),
+            error: (msg, meta) => server.log.error(meta ?? {}, msg),
+          },
+          botRpc: callRpc,
+          discord: rpc.discord,
+          voice: rpc.voice,
+          me: rpc.me,
+          kv: rpc.kv,
+          auth: rpc.auth,
+          async sendModal(modal: ModalData): Promise<boolean> {
+            // The command must have declared `modal: true` in its
+            // manifest so the bot skipped its defer. If it did defer,
+            // this call will 4xx — Discord rejects modal-after-ack — and
+            // we surface that as `false`.
+            //
+            // We deliberately don't forward application_id; the bot has
+            // its own bot.application.id available and uses that for
+            // the REST callback. Forwarding a plugin-supplied id would
+            // suggest the bot honours it (it doesn't).
+            // callBotRpc resolves to an object on success and THROWS a
+            // BotRpcError on any non-2xx (it never returns null). The bot
+            // rejects a modal whose interaction already expired / was
+            // deferred with a 4xx — surface that as `false` (the documented
+            // contract) instead of letting it propagate as a throw, which
+            // would skip the handler's post-sendModal code AND log a
+            // misleading "command handler threw" error for an expected,
+            // recoverable case (common during a bot restart).
+            try {
+              await callBotRpc(
+                server.log,
+                opts.botUrl,
+                token,
+                "/api/plugin/interactions.send_modal",
+                {
+                  interaction_id: payload.interaction_id,
+                  interaction_token: payload.interaction_token,
+                  modal,
+                },
+              );
+              modalSent = true;
+              return true;
+            } catch (err) {
+              server.log.warn(
+                { err, commandName: payload.command_name },
+                "sendModal failed — interaction likely expired or deferred",
+              );
+              return false;
+            }
+          },
+        };
+
+        try {
+          const rawReply = await handler(ctx);
+          if (modalSent) {
+            // Modal already opened — there's no editable deferred
+            // reply, and any non-empty handler return here would
+            // silently drop. Warn if the handler returned anything
+            // unusual so the bug is visible.
+            if (rawReply !== undefined && rawReply !== null && rawReply !== "") {
+              server.log.warn(
+                { commandName: payload.command_name },
+                "command handler returned a reply AFTER calling sendModal — value ignored",
+              );
+            }
+            return;
+          }
+          if (commandIsModal) {
+            // Handler returned without opening a modal even though the
+            // manifest declared `modal: true`. The bot did NOT defer
+            // (Discord rejects modal-after-defer), so calling
+            // interactions.respond below would 404. Surface the misuse
+            // as a warning rather than letting Discord just time out.
+            server.log.warn(
+              { commandName: payload.command_name },
+              "command declares modal:true but handler returned without calling ctx.sendModal — interaction will expire",
+            );
+            return;
+          }
+          const { content, ephemeral, embeds, components, attachments, flags } =
+            normalizeReply(rawReply, commandDefaultEphemeral);
+          await respondToInteraction(
+            server.log,
+            opts.botUrl,
+            token,
+            payload.interaction_token,
+            content,
+            ephemeral,
+            embeds,
+            components,
+            attachments,
+            flags,
+          );
+        } catch (err) {
+          server.log.error({ err }, "command handler threw");
+          // Skip the post-throw error reply when:
+          //  - the modal was already sent (no editable deferred reply)
+          //  - the command declared modal:true so the bot didn't defer;
+          //    respond would 404 against the dead token
+          if (!modalSent && !commandIsModal) {
+            await respondToInteraction(
               server.log,
               opts.botUrl,
               token,
-              "/api/plugin/interactions.send_modal",
-              {
-                interaction_id: payload.interaction_id,
-                interaction_token: payload.interaction_token,
-                modal,
-              },
-            );
-            modalSent = true;
-            return true;
-          } catch (err) {
-            server.log.warn(
-              { err, commandName: payload.command_name },
-              "sendModal failed — interaction likely expired or deferred",
-            );
-            return false;
-          }
-        },
-      };
-
-      try {
-        const rawReply = await handler(ctx);
-        if (modalSent) {
-          // Modal already opened — there's no editable deferred
-          // reply, and any non-empty handler return here would
-          // silently drop. Warn if the handler returned anything
-          // unusual so the bug is visible.
-          if (rawReply !== undefined && rawReply !== null && rawReply !== "") {
-            server.log.warn(
-              { commandName: payload.command_name },
-              "command handler returned a reply AFTER calling sendModal — value ignored",
+              payload.interaction_token,
+              "⚠ Internal error while handling command",
+              false,
+              undefined,
             );
           }
-          return;
         }
-        if (commandIsModal) {
-          // Handler returned without opening a modal even though the
-          // manifest declared `modal: true`. The bot did NOT defer
-          // (Discord rejects modal-after-defer), so calling
-          // interactions.respond below would 404. Surface the misuse
-          // as a warning rather than letting Discord just time out.
-          server.log.warn(
-            { commandName: payload.command_name },
-            "command declares modal:true but handler returned without calling ctx.sendModal — interaction will expire",
-          );
-          return;
-        }
-        const { content, ephemeral, embeds, components, attachments, flags } =
-          normalizeReply(rawReply, commandDefaultEphemeral);
-        await respondToInteraction(
-          server.log,
-          opts.botUrl,
-          token,
-          payload.interaction_token,
-          content,
-          ephemeral,
-          embeds,
-          components,
-          attachments,
-          flags,
-        );
-      } catch (err) {
-        server.log.error({ err }, "command handler threw");
-        // Skip the post-throw error reply when:
-        //  - the modal was already sent (no editable deferred reply)
-        //  - the command declared modal:true so the bot didn't defer;
-        //    respond would 404 against the dead token
-        if (!modalSent && !commandIsModal) {
-          await respondToInteraction(
-            server.log,
-            opts.botUrl,
-            token,
-            payload.interaction_token,
-            "⚠ Internal error while handling command",
-            false,
-            undefined,
-          );
-        }
-      }
-    },
-  );
+      },
+    );
 
-  // ── plugin 元件（按鈕）dispatch（HMAC 驗證）─────────────────────────────
-  // custom_id = `kc:<thisPluginKey>:<componentId>[:<tail>]`。bot 先
-  // deferUpdate() ack 點擊（不改訊息），再 POST 過來；handler 回傳
-  // { content?, embeds?, components? } 就用 interactions.respond
-  // PATCH 按鈕所在的那則訊息（@original），回傳空 / null 則維持訊息原狀。
-  server.post(
-    "/components",
-    async (request: FastifyRequest, reply: FastifyReply) => {
-      const signingKey = opts.getDispatchHmacKey?.() ?? null;
-      if (!signingKey) return refuseUnregistered(request, reply);
-      const rawBody = typeof request.body === "string" ? request.body : "";
-      const auth = verifyDispatchAuth(request, rawBody, signingKey);
-      if (!auth.ok) return reply.code(401).send({ error: auth.reason });
-      const notReady = refuseNotReady(request, reply);
-      if (notReady) return notReady;
+    // ── plugin 元件（按鈕）dispatch（HMAC 驗證）─────────────────────────────
+    // custom_id = `kc:<thisPluginKey>:<componentId>[:<tail>]`。bot 先
+    // deferUpdate() ack 點擊（不改訊息），再 POST 過來；handler 回傳
+    // { content?, embeds?, components? } 就用 interactions.respond
+    // PATCH 按鈕所在的那則訊息（@original），回傳空 / null 則維持訊息原狀。
+    dispatch.post(
+      "/components",
+      async (request: FastifyRequest, reply: FastifyReply) => {
+        const signingKey = opts.getDispatchHmacKey?.() ?? null;
+        if (!signingKey) return refuseUnregistered(request, reply);
+        const rawBody = typeof request.body === "string" ? request.body : "";
+        const auth = verifyDispatchAuth(request, rawBody, signingKey);
+        if (!auth.ok) return reply.code(401).send({ error: auth.reason });
+        const notReady = refuseNotReady(request, reply);
+        if (notReady) return notReady;
 
-      let payload: ComponentPayload;
-      try {
-        payload = JSON.parse(rawBody) as ComponentPayload;
-      } catch {
-        return reply.code(400).send({ error: "invalid JSON" });
-      }
-      if (!payload.user || typeof payload.user.id !== "string") {
-        return reply.code(400).send({ error: "missing user.id" });
-      }
-      if (
-        typeof payload.custom_id !== "string" ||
-        typeof payload.message_id !== "string"
-      ) {
-        return reply
-          .code(400)
-          .send({ error: "missing custom_id / message_id" });
-      }
-
-      const token = opts.getToken();
-      if (!token) return reply.code(200).send({ ok: true });
-      reply.code(204).send();
-
-      const prefix = `kc:${opts.pluginKey}:`;
-      if (!payload.custom_id.startsWith(prefix)) {
-        server.log.warn(
-          { customId: payload.custom_id },
-          "component custom_id doesn't match this plugin",
-        );
-        return;
-      }
-      const after = payload.custom_id.slice(prefix.length);
-      const sep = after.indexOf(":");
-      const componentId = sep === -1 ? after : after.slice(0, sep);
-      const tail = sep === -1 ? "" : after.slice(sep + 1);
-
-      // Followup is called from catch handlers (component error paths)
-      // where a thrown BotRpcError would itself bubble up and obscure
-      // the original handler error. Suppress; the underlying server.log
-      // already records the failure from inside callBotRpc.
-      const followup = (content: string): Promise<unknown | null> =>
-        callBotRpc(
-          server.log,
-          opts.botUrl,
-          token,
-          "/api/plugin/interactions.followup",
-          {
-            interaction_token: payload.interaction_token,
-            content,
-            ephemeral: true,
-          },
-        ).catch(() => null);
-
-      const handler = componentMap.get(componentId);
-      if (!handler) {
-        await followup(`⚠ Unknown component \`${componentId}\``);
-        return;
-      }
-
-      // (payload.member?.capabilities ?? []) is provably string[]
-      // here — the outer ?? + Array.filter type-narrows cleanly. The
-      // previous form used `!` to override the null check, which is
-      // forward-compatible-unsafe (a refactor that loosens the
-      // ternary loses the safety net silently).
-      const capabilities = (payload.member?.capabilities ?? []).filter(
-        (c): c is string => typeof c === "string",
-      );
-      const callRpc = (path: string, body?: unknown) =>
-        callBotRpc(server.log, opts.botUrl, token, path, body);
-      const rpc = createPluginRpc(callRpc);
-      const ctx: ComponentContext = {
-        pluginKey: opts.pluginKey,
-        customId: payload.custom_id,
-        componentId,
-        tail,
-        guildId: payload.guild_id,
-        channelId: payload.channel_id,
-        messageId: payload.message_id,
-        interactionToken: payload.interaction_token,
-        componentType:
-          typeof payload.component_type === "number"
-            ? payload.component_type
-            : 0,
-        selectedValues: Array.isArray(payload.selected_values)
-          ? payload.selected_values.filter(
-              (v): v is string => typeof v === "string",
-            )
-          : [],
-        userId: payload.user.id,
-        userDisplayName:
-          payload.user.global_name || payload.user.username || payload.user.id,
-        voiceChannelId: payload.member?.voice_channel_id ?? null,
-        capabilities,
-        hasCapability: (capKey: string): boolean =>
-          capabilities.includes("admin") ||
-          capabilities.includes(`plugin:${opts.pluginKey}:${capKey}`),
-        publicBaseUrl: opts.getPublicBaseUrl?.(),
-        log: {
-          info: (msg, meta) => server.log.info(meta ?? {}, msg),
-          warn: (msg, meta) => server.log.warn(meta ?? {}, msg),
-          error: (msg, meta) => server.log.error(meta ?? {}, msg),
-        },
-        botRpc: callRpc,
-        discord: rpc.discord,
-        voice: rpc.voice,
-        me: rpc.me,
-        kv: rpc.kv,
-        auth: rpc.auth,
-        locale: payload.locale ?? null,
-        guildLocale: payload.guild_locale ?? null,
-      };
-
-      try {
-        const rawReply = await handler(ctx);
-        if (
-          rawReply &&
-          (rawReply.content !== undefined ||
-            rawReply.embeds !== undefined ||
-            rawReply.components !== undefined ||
-            rawReply.flags !== undefined)
-        ) {
-          await respondToInteraction(
-            server.log,
-            opts.botUrl,
-            token,
-            payload.interaction_token,
-            rawReply.content,
-            false,
-            rawReply.embeds,
-            rawReply.components,
-            undefined,
-            rawReply.flags,
-          );
-        }
-      } catch (err) {
-        server.log.error({ err }, "component handler threw");
-        await followup("⚠ Internal error while handling the component");
-      }
-    },
-  );
-
-  // ── behavior action dispatch（HMAC 驗證，#127）──────────────────────────
-  // 綁定此 plugin action 的 behavior 觸發時，bot POST 過來：body 是觸發的
-  // behavior webhook `_meta` 加上 `action_key`。驗章後先回 204，再非同步
-  // 跑 handler。回覆（ctx.reply / ctx.followup，或 handler 的回傳值）走
-  // 這次觸發的 callback token（`_meta.callback.token`），不是 plugin 自己
-  // 的 token：bot 只讓它回覆這一次觸發。
-  server.post(
-    "/behavior-actions/:actionKey",
-    async (request: FastifyRequest, reply: FastifyReply) => {
-      const signingKey = opts.getDispatchHmacKey?.() ?? null;
-      if (!signingKey) return refuseUnregistered(request, reply);
-      const rawBody = typeof request.body === "string" ? request.body : "";
-      const auth = verifyDispatchAuth(request, rawBody, signingKey);
-      if (!auth.ok) return reply.code(401).send({ error: auth.reason });
-      const notReady = refuseNotReady(request, reply);
-      if (notReady) return notReady;
-
-      let payload: BehaviorActionPayload;
-      try {
-        payload = JSON.parse(rawBody) as BehaviorActionPayload;
-      } catch {
-        return reply.code(400).send({ error: "invalid JSON" });
-      }
-      const { actionKey } = request.params as { actionKey: string };
-      if (!payload || typeof payload !== "object" || !payload.user || typeof payload.user.id !== "string") {
-        return reply.code(400).send({ error: "missing user.id" });
-      }
-      if (payload.action_key !== actionKey) {
-        return reply.code(400).send({ error: "action_key mismatch" });
-      }
-      const callbackToken = payload.callback?.token;
-      if (typeof callbackToken !== "string" || callbackToken === "") {
-        return reply.code(400).send({ error: "missing callback.token" });
-      }
-      const handler = behaviorActionMap.get(actionKey);
-      if (!handler) {
-        return reply.code(404).send({ error: `unknown behavior action "${actionKey}"` });
-      }
-      reply.code(204).send();
-
-      // the run's own answers: the callback token, never the plugin token
-      let replied = false;
-      // The errors an answer threw, by identity: one that reaches the
-      // catch below is not the handler's bug, so it gets no fallback line
-      // (it would go the same way) and is not logged as a throw. A
-      // handler that caught one and later threw something else is.
-      const answerErrors = new WeakSet<object>();
-      const answer = async (path: string, body: BehaviorActionReply) => {
+        let payload: ComponentPayload;
         try {
-          return await callBotRpc(server.log, opts.botUrl, callbackToken, path, body, callbackHint);
-        } catch (err) {
-          if (err && typeof err === "object") answerErrors.add(err);
-          throw err;
+          payload = JSON.parse(rawBody) as ComponentPayload;
+        } catch {
+          return reply.code(400).send({ error: "invalid JSON" });
         }
-      };
-      const ctxReply = async (body: BehaviorActionReply): Promise<void> => {
-        await answer(BEHAVIOR_ACTION_RPC_PATHS.reply, body);
-        replied = true;
-      };
-      const ctxFollowup = async (body: BehaviorActionReply): Promise<string | null> => {
-        const res = (await answer(BEHAVIOR_ACTION_RPC_PATHS.followup, body)) as { id?: unknown };
-        return typeof res?.id === "string" ? res.id : null;
-      };
-      // anything else: the plugin's own token and scopes
-      const callRpc = (path: string, body?: unknown): Promise<unknown> => {
-        const token = opts.getToken();
-        if (!token) {
-          return Promise.reject(new BotRpcError("no_token", "plugin has not registered with the bot yet"));
+        if (!payload.user || typeof payload.user.id !== "string") {
+          return reply.code(400).send({ error: "missing user.id" });
         }
-        return callBotRpc(server.log, opts.botUrl, token, path, body);
-      };
-      const rpc = createPluginRpc(callRpc);
-      const ctx: BehaviorActionContext = {
-        ...("interaction_id" in payload
-          ? { trigger: "command" as const, payload }
-          : { trigger: "message" as const, payload }),
-        pluginKey: opts.pluginKey,
-        actionKey,
-        behaviorId: payload.behavior_id,
-        userId: payload.user.id,
-        userDisplayName: payload.user.global_name || payload.user.username || payload.user.id,
-        guildId: payload.guild_id ?? null,
-        channelId: payload.channel_id,
-        reply: ctxReply,
-        followup: ctxFollowup,
-        log: {
-          info: (msg, meta) => server.log.info(meta ?? {}, msg),
-          warn: (msg, meta) => server.log.warn(meta ?? {}, msg),
-          error: (msg, meta) => server.log.error(meta ?? {}, msg),
-        },
-        publicBaseUrl: opts.getPublicBaseUrl?.(),
-        botRpc: callRpc,
-        discord: rpc.discord,
-        voice: rpc.voice,
-        me: rpc.me,
-        kv: rpc.kv,
-        auth: rpc.auth,
-      };
+        if (
+          typeof payload.custom_id !== "string" ||
+          typeof payload.message_id !== "string"
+        ) {
+          return reply
+            .code(400)
+            .send({ error: "missing custom_id / message_id" });
+        }
 
-      try {
-        const result = await handler(ctx);
-        if (result && typeof result === "object") await ctxReply(result);
-      } catch (err) {
-        if (err && typeof err === "object" && answerErrors.has(err)) {
-          const refused = err instanceof BotRpcError && err.status !== undefined;
+        const token = opts.getToken();
+        if (!token) return reply.code(200).send({ ok: true });
+        reply.code(204).send();
+
+        const prefix = `kc:${opts.pluginKey}:`;
+        if (!payload.custom_id.startsWith(prefix)) {
           server.log.warn(
-            { err, actionKey },
-            refused ? "behavior action reply refused by the bot" : "behavior action reply could not reach the bot",
+            { customId: payload.custom_id },
+            "component custom_id doesn't match this plugin",
           );
           return;
         }
-        server.log.error({ err, actionKey }, "behavior action handler threw");
-        // the user would otherwise wait on "thinking…" until it expires
-        if (!replied) {
-          await ctxReply({
-            content: "⚠ Internal error while running this action",
-            ephemeral: true,
-          }).catch(() => {});
+        const after = payload.custom_id.slice(prefix.length);
+        const sep = after.indexOf(":");
+        const componentId = sep === -1 ? after : after.slice(0, sep);
+        const tail = sep === -1 ? "" : after.slice(sep + 1);
+
+        // Followup is called from catch handlers (component error paths)
+        // where a thrown BotRpcError would itself bubble up and obscure
+        // the original handler error. Suppress; the underlying server.log
+        // already records the failure from inside callBotRpc.
+        const followup = (content: string): Promise<unknown | null> =>
+          callBotRpc(
+            server.log,
+            opts.botUrl,
+            token,
+            "/api/plugin/interactions.followup",
+            {
+              interaction_token: payload.interaction_token,
+              content,
+              ephemeral: true,
+            },
+          ).catch(() => null);
+
+        const handler = componentMap.get(componentId);
+        if (!handler) {
+          await followup(`⚠ Unknown component \`${componentId}\``);
+          return;
         }
-      }
-    },
-  );
 
-  // ── Plugin autocomplete dispatch（HMAC 驗證）────────────────────────────
-  // Bot POSTs to /commands/{command_name}/autocomplete when the user
-  // is typing into an option declared with `autocomplete: true`. The
-  // handler returns up to 25 choices SYNCHRONOUSLY (bot times out at
-  // ~1.5 s). The HTTP response body IS the reply — no botRpc round-
-  // trip needed.
-  server.post<{ Params: { commandName: string } }>(
-    "/commands/:commandName/autocomplete",
-    async (request, reply) => {
-      const signingKey = opts.getDispatchHmacKey?.() ?? null;
-      if (!signingKey) return refuseUnregistered(request, reply);
-      const rawBody = typeof request.body === "string" ? request.body : "";
-      const auth = verifyDispatchAuth(request, rawBody, signingKey);
-      if (!auth.ok) return reply.code(401).send({ error: auth.reason });
-      const notReady = refuseNotReady(request, reply);
-      if (notReady) return notReady;
-
-      let payload: AutocompletePayload;
-      try {
-        payload = JSON.parse(rawBody) as AutocompletePayload;
-      } catch {
-        return reply.code(400).send({ error: "invalid JSON" });
-      }
-      if (request.params.commandName !== payload.command_name) {
-        return reply.code(400).send({ error: "command_name mismatch" });
-      }
-
-      const handler = autocompleteMap.get(payload.command_name);
-      if (!handler) {
-        // Command exists but no autocomplete handler — return empty
-        // (commands without autocomplete shouldn't even be hit, but
-        // be lenient).
-        return reply.send({ choices: [] });
-      }
-
-      const opts2: Record<string, unknown> = {};
-      for (const o of payload.options ?? []) {
-        if (typeof o.name === "string") opts2[o.name] = o.value;
-      }
-      const ctx: AutocompleteContext = {
-        pluginKey: opts.pluginKey,
-        commandName: payload.command_name,
-        // Normalize undefined→null so handlers branching on `=== null`
-        // see consistent values whether the bot sent the field or not.
-        subCommandName: payload.sub_command_name ?? null,
-        guildId: payload.guild_id,
-        userId: payload.user.id,
-        focused: payload.focused,
-        options: opts2,
-        log: {
-          info: (msg, meta) => server.log.info(meta ?? {}, msg),
-          warn: (msg, meta) => server.log.warn(meta ?? {}, msg),
-          error: (msg, meta) => server.log.error(meta ?? {}, msg),
-        },
-        locale: payload.locale ?? null,
-        guildLocale: payload.guild_locale ?? null,
-      };
-
-      try {
-        const choices: APIApplicationCommandOptionChoice[] = await handler(ctx);
-        // Discord caps autocomplete responses at 25 choices.
-        return reply.send({ choices: choices.slice(0, 25) });
-      } catch (err) {
-        server.log.error(
-          { err, commandName: payload.command_name },
-          "autocomplete handler threw",
+        // (payload.member?.capabilities ?? []) is provably string[]
+        // here — the outer ?? + Array.filter type-narrows cleanly. The
+        // previous form used `!` to override the null check, which is
+        // forward-compatible-unsafe (a refactor that loosens the
+        // ternary loses the safety net silently).
+        const capabilities = (payload.member?.capabilities ?? []).filter(
+          (c): c is string => typeof c === "string",
         );
-        return reply.send({ choices: [] });
-      }
-    },
-  );
+        const callRpc = (path: string, body?: unknown) =>
+          callBotRpc(server.log, opts.botUrl, token, path, body);
+        const rpc = createPluginRpc(callRpc);
+        const ctx: ComponentContext = {
+          pluginKey: opts.pluginKey,
+          customId: payload.custom_id,
+          componentId,
+          tail,
+          guildId: payload.guild_id,
+          channelId: payload.channel_id,
+          messageId: payload.message_id,
+          interactionToken: payload.interaction_token,
+          componentType:
+            typeof payload.component_type === "number"
+              ? payload.component_type
+              : 0,
+          selectedValues: Array.isArray(payload.selected_values)
+            ? payload.selected_values.filter(
+                (v): v is string => typeof v === "string",
+              )
+            : [],
+          userId: payload.user.id,
+          userDisplayName:
+            payload.user.global_name || payload.user.username || payload.user.id,
+          voiceChannelId: payload.member?.voice_channel_id ?? null,
+          capabilities,
+          hasCapability: (capKey: string): boolean =>
+            capabilities.includes("admin") ||
+            capabilities.includes(`plugin:${opts.pluginKey}:${capKey}`),
+          publicBaseUrl: opts.getPublicBaseUrl?.(),
+          log: {
+            info: (msg, meta) => server.log.info(meta ?? {}, msg),
+            warn: (msg, meta) => server.log.warn(meta ?? {}, msg),
+            error: (msg, meta) => server.log.error(meta ?? {}, msg),
+          },
+          botRpc: callRpc,
+          discord: rpc.discord,
+          voice: rpc.voice,
+          me: rpc.me,
+          kv: rpc.kv,
+          auth: rpc.auth,
+          locale: payload.locale ?? null,
+          guildLocale: payload.guild_locale ?? null,
+        };
 
-  // ── Plugin modal-submit dispatch（HMAC 驗證）───────────────────────────
-  // Bot POSTs to /modals/{modal_id} when a user submits a modal whose
-  // custom_id is `kc:<thisPluginKey>:<modalId>[:<tail>]`. Bot has
-  // already deferReply'd ephemerally; handler returns a reply to edit
-  // the deferred message. Modal replies are ALWAYS ephemeral — see
-  // ModalReply doc in types.ts: Discord locks ephemerality at defer
-  // time and modals are unconditionally deferred ephemeral, so
-  // flipping `flags` here is silently ignored.
-  server.post<{ Params: { modalId: string } }>(
-    "/modals/:modalId",
-    async (request, reply) => {
-      const signingKey = opts.getDispatchHmacKey?.() ?? null;
-      if (!signingKey) return refuseUnregistered(request, reply);
-      const rawBody = typeof request.body === "string" ? request.body : "";
-      const auth = verifyDispatchAuth(request, rawBody, signingKey);
-      if (!auth.ok) return reply.code(401).send({ error: auth.reason });
-      const notReady = refuseNotReady(request, reply);
-      if (notReady) return notReady;
-
-      let payload: ModalPayload;
-      try {
-        payload = JSON.parse(rawBody) as ModalPayload;
-      } catch {
-        return reply.code(400).send({ error: "invalid JSON" });
-      }
-      if (!payload.user || typeof payload.user.id !== "string") {
-        return reply.code(400).send({ error: "missing user.id" });
-      }
-      if (typeof payload.custom_id !== "string") {
-        return reply.code(400).send({ error: "missing custom_id" });
-      }
-
-      const token = opts.getToken();
-      if (!token) return reply.code(200).send({ ok: true });
-      reply.code(204).send();
-
-      const prefix = `kc:${opts.pluginKey}:`;
-      if (!payload.custom_id.startsWith(prefix)) {
-        server.log.warn(
-          { customId: payload.custom_id },
-          "modal custom_id doesn't match this plugin",
-        );
-        return;
-      }
-      const after = payload.custom_id.slice(prefix.length);
-      const sep = after.indexOf(":");
-      const modalId = sep === -1 ? after : after.slice(0, sep);
-      const tail = sep === -1 ? "" : after.slice(sep + 1);
-
-      const handler = modalMap.get(modalId);
-      if (!handler) {
-        await respondToInteraction(
-          server.log,
-          opts.botUrl,
-          token,
-          payload.interaction_token,
-          `⚠ Unknown modal \`${modalId}\``,
-          true,
-        );
-        return;
-      }
-
-      // (payload.member?.capabilities ?? []) is provably string[]
-      // here — the outer ?? + Array.filter type-narrows cleanly. The
-      // previous form used `!` to override the null check, which is
-      // forward-compatible-unsafe (a refactor that loosens the
-      // ternary loses the safety net silently).
-      const capabilities = (payload.member?.capabilities ?? []).filter(
-        (c): c is string => typeof c === "string",
-      );
-      const fields: Record<string, string> = {};
-      for (const c of payload.components ?? []) {
-        if (typeof c.custom_id === "string" && typeof c.value === "string") {
-          fields[c.custom_id] = c.value;
+        try {
+          const rawReply = await handler(ctx);
+          if (
+            rawReply &&
+            (rawReply.content !== undefined ||
+              rawReply.embeds !== undefined ||
+              rawReply.components !== undefined ||
+              rawReply.flags !== undefined)
+          ) {
+            await respondToInteraction(
+              server.log,
+              opts.botUrl,
+              token,
+              payload.interaction_token,
+              rawReply.content,
+              false,
+              rawReply.embeds,
+              rawReply.components,
+              undefined,
+              rawReply.flags,
+            );
+          }
+        } catch (err) {
+          server.log.error({ err }, "component handler threw");
+          await followup("⚠ Internal error while handling the component");
         }
-      }
-      const callRpc = (path: string, body?: unknown) =>
-        callBotRpc(server.log, opts.botUrl, token, path, body);
-      const rpc = createPluginRpc(callRpc);
-      const ctx: ModalContext = {
-        pluginKey: opts.pluginKey,
-        customId: payload.custom_id,
-        modalId,
-        tail,
-        fields,
-        guildId: payload.guild_id,
-        channelId: payload.channel_id,
-        interactionToken: payload.interaction_token,
-        userId: payload.user.id,
-        userDisplayName:
-          payload.user.global_name || payload.user.username || payload.user.id,
-        capabilities,
-        hasCapability: (capKey: string): boolean =>
-          capabilities.includes("admin") ||
-          capabilities.includes(`plugin:${opts.pluginKey}:${capKey}`),
-        publicBaseUrl: opts.getPublicBaseUrl?.(),
-        log: {
-          info: (msg, meta) => server.log.info(meta ?? {}, msg),
-          warn: (msg, meta) => server.log.warn(meta ?? {}, msg),
-          error: (msg, meta) => server.log.error(meta ?? {}, msg),
-        },
-        botRpc: callRpc,
-        discord: rpc.discord,
-        voice: rpc.voice,
-        me: rpc.me,
-        kv: rpc.kv,
-        auth: rpc.auth,
-        locale: payload.locale ?? null,
-        guildLocale: payload.guild_locale ?? null,
-      };
+      },
+    );
 
-      try {
-        const rawReply = await handler(ctx);
-        const normalized = normalizeModalReply(rawReply);
-        if (!normalized) return;
-        await respondToInteraction(
-          server.log,
-          opts.botUrl,
-          token,
-          payload.interaction_token,
-          normalized.content,
-          normalized.ephemeral,
-          normalized.embeds,
-          normalized.components,
-          undefined,
-          normalized.flags,
+    // ── behavior action dispatch（HMAC 驗證，#127）──────────────────────────
+    // 綁定此 plugin action 的 behavior 觸發時，bot POST 過來：body 是觸發的
+    // behavior webhook `_meta` 加上 `action_key`。驗章後先回 204，再非同步
+    // 跑 handler。回覆（ctx.reply / ctx.followup，或 handler 的回傳值）走
+    // 這次觸發的 callback token（`_meta.callback.token`），不是 plugin 自己
+    // 的 token：bot 只讓它回覆這一次觸發。
+    dispatch.post(
+      "/behavior-actions/:actionKey",
+      async (request: FastifyRequest, reply: FastifyReply) => {
+        const signingKey = opts.getDispatchHmacKey?.() ?? null;
+        if (!signingKey) return refuseUnregistered(request, reply);
+        const rawBody = typeof request.body === "string" ? request.body : "";
+        const auth = verifyDispatchAuth(request, rawBody, signingKey);
+        if (!auth.ok) return reply.code(401).send({ error: auth.reason });
+        const notReady = refuseNotReady(request, reply);
+        if (notReady) return notReady;
+
+        let payload: BehaviorActionPayload;
+        try {
+          payload = JSON.parse(rawBody) as BehaviorActionPayload;
+        } catch {
+          return reply.code(400).send({ error: "invalid JSON" });
+        }
+        const { actionKey } = request.params as { actionKey: string };
+        if (!payload || typeof payload !== "object" || !payload.user || typeof payload.user.id !== "string") {
+          return reply.code(400).send({ error: "missing user.id" });
+        }
+        if (payload.action_key !== actionKey) {
+          return reply.code(400).send({ error: "action_key mismatch" });
+        }
+        const callbackToken = payload.callback?.token;
+        if (typeof callbackToken !== "string" || callbackToken === "") {
+          return reply.code(400).send({ error: "missing callback.token" });
+        }
+        const handler = behaviorActionMap.get(actionKey);
+        if (!handler) {
+          return reply.code(404).send({ error: `unknown behavior action "${actionKey}"` });
+        }
+        reply.code(204).send();
+
+        // the run's own answers: the callback token, never the plugin token
+        let replied = false;
+        // The errors an answer threw, by identity: one that reaches the
+        // catch below is not the handler's bug, so it gets no fallback line
+        // (it would go the same way) and is not logged as a throw. A
+        // handler that caught one and later threw something else is.
+        const answerErrors = new WeakSet<object>();
+        const answer = async (path: string, body: BehaviorActionReply) => {
+          try {
+            return await callBotRpc(server.log, opts.botUrl, callbackToken, path, body, callbackHint);
+          } catch (err) {
+            if (err && typeof err === "object") answerErrors.add(err);
+            throw err;
+          }
+        };
+        const ctxReply = async (body: BehaviorActionReply): Promise<void> => {
+          await answer(BEHAVIOR_ACTION_RPC_PATHS.reply, body);
+          replied = true;
+        };
+        const ctxFollowup = async (body: BehaviorActionReply): Promise<string | null> => {
+          const res = (await answer(BEHAVIOR_ACTION_RPC_PATHS.followup, body)) as { id?: unknown };
+          return typeof res?.id === "string" ? res.id : null;
+        };
+        // anything else: the plugin's own token and scopes
+        const callRpc = (path: string, body?: unknown): Promise<unknown> => {
+          const token = opts.getToken();
+          if (!token) {
+            return Promise.reject(new BotRpcError("no_token", "plugin has not registered with the bot yet"));
+          }
+          return callBotRpc(server.log, opts.botUrl, token, path, body);
+        };
+        const rpc = createPluginRpc(callRpc);
+        const ctx: BehaviorActionContext = {
+          ...("interaction_id" in payload
+            ? { trigger: "command" as const, payload }
+            : { trigger: "message" as const, payload }),
+          pluginKey: opts.pluginKey,
+          actionKey,
+          behaviorId: payload.behavior_id,
+          userId: payload.user.id,
+          userDisplayName: payload.user.global_name || payload.user.username || payload.user.id,
+          guildId: payload.guild_id ?? null,
+          channelId: payload.channel_id,
+          reply: ctxReply,
+          followup: ctxFollowup,
+          log: {
+            info: (msg, meta) => server.log.info(meta ?? {}, msg),
+            warn: (msg, meta) => server.log.warn(meta ?? {}, msg),
+            error: (msg, meta) => server.log.error(meta ?? {}, msg),
+          },
+          publicBaseUrl: opts.getPublicBaseUrl?.(),
+          botRpc: callRpc,
+          discord: rpc.discord,
+          voice: rpc.voice,
+          me: rpc.me,
+          kv: rpc.kv,
+          auth: rpc.auth,
+        };
+
+        try {
+          const result = await handler(ctx);
+          if (result && typeof result === "object") await ctxReply(result);
+        } catch (err) {
+          if (err && typeof err === "object" && answerErrors.has(err)) {
+            const refused = err instanceof BotRpcError && err.status !== undefined;
+            server.log.warn(
+              { err, actionKey },
+              refused ? "behavior action reply refused by the bot" : "behavior action reply could not reach the bot",
+            );
+            return;
+          }
+          server.log.error({ err, actionKey }, "behavior action handler threw");
+          // the user would otherwise wait on "thinking…" until it expires
+          if (!replied) {
+            await ctxReply({
+              content: "⚠ Internal error while running this action",
+              ephemeral: true,
+            }).catch(() => {});
+          }
+        }
+      },
+    );
+
+    // ── Plugin autocomplete dispatch（HMAC 驗證）────────────────────────────
+    // Bot POSTs to /commands/{command_name}/autocomplete when the user
+    // is typing into an option declared with `autocomplete: true`. The
+    // handler returns up to 25 choices SYNCHRONOUSLY (bot times out at
+    // ~1.5 s). The HTTP response body IS the reply — no botRpc round-
+    // trip needed.
+    dispatch.post<{ Params: { commandName: string } }>(
+      "/commands/:commandName/autocomplete",
+      async (request, reply) => {
+        const signingKey = opts.getDispatchHmacKey?.() ?? null;
+        if (!signingKey) return refuseUnregistered(request, reply);
+        const rawBody = typeof request.body === "string" ? request.body : "";
+        const auth = verifyDispatchAuth(request, rawBody, signingKey);
+        if (!auth.ok) return reply.code(401).send({ error: auth.reason });
+        const notReady = refuseNotReady(request, reply);
+        if (notReady) return notReady;
+
+        let payload: AutocompletePayload;
+        try {
+          payload = JSON.parse(rawBody) as AutocompletePayload;
+        } catch {
+          return reply.code(400).send({ error: "invalid JSON" });
+        }
+        if (request.params.commandName !== payload.command_name) {
+          return reply.code(400).send({ error: "command_name mismatch" });
+        }
+
+        const handler = autocompleteMap.get(payload.command_name);
+        if (!handler) {
+          // Command exists but no autocomplete handler — return empty
+          // (commands without autocomplete shouldn't even be hit, but
+          // be lenient).
+          return reply.send({ choices: [] });
+        }
+
+        const opts2: Record<string, unknown> = {};
+        for (const o of payload.options ?? []) {
+          if (typeof o.name === "string") opts2[o.name] = o.value;
+        }
+        const ctx: AutocompleteContext = {
+          pluginKey: opts.pluginKey,
+          commandName: payload.command_name,
+          // Normalize undefined→null so handlers branching on `=== null`
+          // see consistent values whether the bot sent the field or not.
+          subCommandName: payload.sub_command_name ?? null,
+          guildId: payload.guild_id,
+          userId: payload.user.id,
+          focused: payload.focused,
+          options: opts2,
+          log: {
+            info: (msg, meta) => server.log.info(meta ?? {}, msg),
+            warn: (msg, meta) => server.log.warn(meta ?? {}, msg),
+            error: (msg, meta) => server.log.error(meta ?? {}, msg),
+          },
+          locale: payload.locale ?? null,
+          guildLocale: payload.guild_locale ?? null,
+        };
+
+        try {
+          const choices: APIApplicationCommandOptionChoice[] = await handler(ctx);
+          // Discord caps autocomplete responses at 25 choices.
+          return reply.send({ choices: choices.slice(0, 25) });
+        } catch (err) {
+          server.log.error(
+            { err, commandName: payload.command_name },
+            "autocomplete handler threw",
+          );
+          return reply.send({ choices: [] });
+        }
+      },
+    );
+
+    // ── Plugin modal-submit dispatch（HMAC 驗證）───────────────────────────
+    // Bot POSTs to /modals/{modal_id} when a user submits a modal whose
+    // custom_id is `kc:<thisPluginKey>:<modalId>[:<tail>]`. Bot has
+    // already deferReply'd ephemerally; handler returns a reply to edit
+    // the deferred message. Modal replies are ALWAYS ephemeral — see
+    // ModalReply doc in types.ts: Discord locks ephemerality at defer
+    // time and modals are unconditionally deferred ephemeral, so
+    // flipping `flags` here is silently ignored.
+    dispatch.post<{ Params: { modalId: string } }>(
+      "/modals/:modalId",
+      async (request, reply) => {
+        const signingKey = opts.getDispatchHmacKey?.() ?? null;
+        if (!signingKey) return refuseUnregistered(request, reply);
+        const rawBody = typeof request.body === "string" ? request.body : "";
+        const auth = verifyDispatchAuth(request, rawBody, signingKey);
+        if (!auth.ok) return reply.code(401).send({ error: auth.reason });
+        const notReady = refuseNotReady(request, reply);
+        if (notReady) return notReady;
+
+        let payload: ModalPayload;
+        try {
+          payload = JSON.parse(rawBody) as ModalPayload;
+        } catch {
+          return reply.code(400).send({ error: "invalid JSON" });
+        }
+        if (!payload.user || typeof payload.user.id !== "string") {
+          return reply.code(400).send({ error: "missing user.id" });
+        }
+        if (typeof payload.custom_id !== "string") {
+          return reply.code(400).send({ error: "missing custom_id" });
+        }
+
+        const token = opts.getToken();
+        if (!token) return reply.code(200).send({ ok: true });
+        reply.code(204).send();
+
+        const prefix = `kc:${opts.pluginKey}:`;
+        if (!payload.custom_id.startsWith(prefix)) {
+          server.log.warn(
+            { customId: payload.custom_id },
+            "modal custom_id doesn't match this plugin",
+          );
+          return;
+        }
+        const after = payload.custom_id.slice(prefix.length);
+        const sep = after.indexOf(":");
+        const modalId = sep === -1 ? after : after.slice(0, sep);
+        const tail = sep === -1 ? "" : after.slice(sep + 1);
+
+        const handler = modalMap.get(modalId);
+        if (!handler) {
+          await respondToInteraction(
+            server.log,
+            opts.botUrl,
+            token,
+            payload.interaction_token,
+            `⚠ Unknown modal \`${modalId}\``,
+            true,
+          );
+          return;
+        }
+
+        // (payload.member?.capabilities ?? []) is provably string[]
+        // here — the outer ?? + Array.filter type-narrows cleanly. The
+        // previous form used `!` to override the null check, which is
+        // forward-compatible-unsafe (a refactor that loosens the
+        // ternary loses the safety net silently).
+        const capabilities = (payload.member?.capabilities ?? []).filter(
+          (c): c is string => typeof c === "string",
         );
-      } catch (err) {
-        server.log.error({ err, modalId }, "modal handler threw");
-        await respondToInteraction(
-          server.log,
-          opts.botUrl,
-          token,
-          payload.interaction_token,
-          "⚠ Internal error while handling the modal",
-          true,
-        );
-      }
-    },
-  );
+        const fields: Record<string, string> = {};
+        for (const c of payload.components ?? []) {
+          if (typeof c.custom_id === "string" && typeof c.value === "string") {
+            fields[c.custom_id] = c.value;
+          }
+        }
+        const callRpc = (path: string, body?: unknown) =>
+          callBotRpc(server.log, opts.botUrl, token, path, body);
+        const rpc = createPluginRpc(callRpc);
+        const ctx: ModalContext = {
+          pluginKey: opts.pluginKey,
+          customId: payload.custom_id,
+          modalId,
+          tail,
+          fields,
+          guildId: payload.guild_id,
+          channelId: payload.channel_id,
+          interactionToken: payload.interaction_token,
+          userId: payload.user.id,
+          userDisplayName:
+            payload.user.global_name || payload.user.username || payload.user.id,
+          capabilities,
+          hasCapability: (capKey: string): boolean =>
+            capabilities.includes("admin") ||
+            capabilities.includes(`plugin:${opts.pluginKey}:${capKey}`),
+          publicBaseUrl: opts.getPublicBaseUrl?.(),
+          log: {
+            info: (msg, meta) => server.log.info(meta ?? {}, msg),
+            warn: (msg, meta) => server.log.warn(meta ?? {}, msg),
+            error: (msg, meta) => server.log.error(meta ?? {}, msg),
+          },
+          botRpc: callRpc,
+          discord: rpc.discord,
+          voice: rpc.voice,
+          me: rpc.me,
+          kv: rpc.kv,
+          auth: rpc.auth,
+          locale: payload.locale ?? null,
+          guildLocale: payload.guild_locale ?? null,
+        };
+
+        try {
+          const rawReply = await handler(ctx);
+          const normalized = normalizeModalReply(rawReply);
+          if (!normalized) return;
+          await respondToInteraction(
+            server.log,
+            opts.botUrl,
+            token,
+            payload.interaction_token,
+            normalized.content,
+            normalized.ephemeral,
+            normalized.embeds,
+            normalized.components,
+            undefined,
+            normalized.flags,
+          );
+        } catch (err) {
+          server.log.error({ err, modalId }, "modal handler threw");
+          await respondToInteraction(
+            server.log,
+            opts.botUrl,
+            token,
+            payload.interaction_token,
+            "⚠ Internal error while handling the modal",
+            true,
+          );
+        }
+      },
+    );
+  });
 
   return server;
 }

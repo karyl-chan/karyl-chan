@@ -11,6 +11,7 @@
 - [誰能登入:`login.access` 與 `KARYL_ALLOWED_DISCORD_IDS`](#誰能登入loginaccess-與-karyl_allowed_discord_ids)
 - [Session:預設用 Bearer token](#session預設用-bearer-token)
 - [經 proxy 的頁面要自帶 CSP](#經-proxy-的頁面要自帶-csp)
+- [自訂 route 的 request body](#自訂-route-的-request-body)
 - [環境變數一覽](#環境變數一覽)
 
 ## `karyl-service.json`
@@ -153,6 +154,36 @@ bot 對 `/plugin/*` 的回應會套上自己的安全標頭;服務的回應沒�
 所以每個 HTML 回應都送自己的 `Content-Security-Policy`,script 放成服務自己
 提供的檔案(`<script src="assets/app.js">`),或用 nonce / hash;不要用
 `'unsafe-inline'`。頁面要交給 script 的值放在 `data-*` 屬性裡。
+
+## 自訂 route 的 request body
+
+在 `onReady(server)` 裡註冊的 route 用 Fastify 的預設 body parser:
+`Content-Type: application/json` 的請求，`request.body` 就是解析好的物件，
+route 的 `schema.body` 驗證照常運作。解析不了的 JSON(或 JSON 型別卻沒有
+body)由 Fastify 回 400,不會進到 handler。
+
+```ts
+onReady: async (server) => {
+  server.post(
+    "/api/notes",
+    { schema: { body: { type: "object", required: ["text"], properties: { text: { type: "string" } } } } },
+    async (request) => {
+      const { text } = request.body as { text: string };
+      // ...
+    },
+  );
+},
+```
+
+SDK 自己的 dispatch route(`/commands`、`/components`、`/modals`、
+`/behavior-actions`、`/_kc/lifecycle`、`/events`)放在另一個 encapsulated
+scope,只有那裡把 JSON 保留成原始字串，用原文驗 HMAC;這不影響
+`onReady` 的 route。在 `onReady` 裡自己註冊 `application/json` 的
+content-type parser 也會照 Fastify 的規則套用到你的 route。
+
+SDK 1.2.0 和更早的版本,`onReady` 的 route 拿到的是原始字串。照
+`typeof request.body === "string" ? JSON.parse(request.body) : request.body`
+寫的既有程式兩種情況都能用，不必改。
 
 ## 環境變數一覽
 

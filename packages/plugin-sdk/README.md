@@ -147,7 +147,7 @@ await started.whenReady(); // initialization + bot-side ready transition
 
 | Hook                      | When                                           | Receives                  | Notes                                                                                                 |
 | ------------------------- | ---------------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `onReady(server)`         | After SDK mounts its routes, before `listen()` | Fastify instance          | Add custom routes here.                                                                               |
+| `onReady(server)`         | After SDK mounts its routes, before `listen()` | Fastify instance          | Add custom routes here. JSON bodies arrive parsed ([body behaviour](docs/service-contract.md#自訂-route-的-request-body)). |
 | `onStart(ctx)`            | After credentials, before ready                | `PluginContext`           | Once per process. Capture `ctx` for background timers. A throw fails readiness and prevents dispatch. |
 | `onStop(ctx)`             | On SIGTERM / SIGINT or `started.stop()`        | `PluginContext`           | Tear down timers, drain queues, flush state.                                                          |
 | `onEnable(ctx, guildId)`  | Operator enables a feature in a guild          | `PluginContext` + guildId | Triggered via `/_kc/lifecycle`.                                                                       |
